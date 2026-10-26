@@ -3,3 +3,5 @@
 *.bat text eol=crlf
 *.woff2 binary
 *.png binary
+*.sh text eol=lf
+*.command text eol=lf

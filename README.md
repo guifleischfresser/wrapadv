@@ -2,7 +2,13 @@
 
 App local para o advogado organizar clientes e casos em pastas reais e trabalhar com o Claude Code dentro de cada caso. Tudo roda no seu computador: uma página em `127.0.0.1`, sem nuvem própria, sem telemetria e sem CDN.
 
-> **Estado:** Fase 1, bloco 1 (núcleo: backend, permissões, testes e CI). A interface completa chega no bloco 2; hoje `public/` tem só uma página provisória que mostra o status da API.
+> **Estado:** Fase 1 (MVP "pastas + Claude no caso"). As capturas abaixo usam só dados fictícios.
+
+| Raiz | Área |
+|---|---|
+| ![Raiz](docs/screenshots/01-raiz.png) | ![Área](docs/screenshots/02-area.png) |
+| **Caso** | **Conversa** |
+| ![Caso](docs/screenshots/03-caso.png) | ![Conversa com cartão de outro caso](docs/screenshots/04-conversa.png) |
 
 ## Requisitos
 
@@ -10,12 +16,23 @@ App local para o advogado organizar clientes e casos em pastas reais e trabalhar
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) **2.1.309 ou mais novo**, com login feito (`claude` uma vez no terminal).
 - Windows 11 (alvo principal), macOS ou Linux. Uma pessoa por computador.
 
-## Como rodar
+## Como instalar e abrir
 
+**Windows 11 (principal)**
+1. Instale o [Node.js](https://nodejs.org) 20 ou mais novo (versão LTS) e o Claude Code; abra o PowerShell e rode `claude` uma vez para entrar na sua conta.
+2. Baixe e descompacte o WrapAdv numa pasta sua (ex.: `C:\Users\voce\WrapAdv-app`).
+3. Dê dois cliques em **`WrapAdv.bat`**. Na primeira vez ele prepara as dependências; depois abre o navegador em `http://127.0.0.1:3790`.
+
+**macOS:** dois cliques em **`WrapAdv.command`** (na primeira vez, clique com o botão direito → Abrir).
+**Linux:** `./wrapadv.sh`.
+
+Pelo terminal, em qualquer sistema:
 ```
 npm ci
 npm start            # abre http://127.0.0.1:3790
 ```
+
+**Primeiros passos.** A tela de boas-vindas confere o Claude Code (versão e login) e pergunta onde ficam seus casos: a pasta `ESCRITORIO` do assistente jurídico (se instalado), **uma pasta que você já usa** (adotar no lugar, sem mover nada) ou uma pasta nova. Se a pasta estiver no OneDrive, Google Drive, Dropbox ou iCloud, aparece um aviso, mas nada é bloqueado. Ela também lembra de desligar o uso dos seus dados para treinamento na conta Claude.
 
 Variáveis úteis: `WRAPADV_HOME` (pasta de dados; padrão `~/.wrapadv`), `WRAPADV_PORT`, `CLAUDE_BIN` (caminho do `claude`), `NO_OPEN=1`.
 
@@ -63,6 +80,9 @@ Repete a verificação da Fase 0 com cerca de 17 chamadas curtas (`--modelo haik
 npm run lint
 npm test              # Claude falso em test/fixtures; não precisa de login
 npm run vendor        # copia marked, DOMPurify e as fontes para public/vendor
+npm run capturas      # gera docs/screenshots/ com dados fictícios (Chrome do sistema + playwright-core)
 ```
+
+Arquitetura resumida em [`docs/arquitetura.md`](docs/arquitetura.md).
 
 Os módulos copiados ou adaptados de [claude-code-wrap](https://github.com/guifleischfresser/claude-code-wrap) estão listados no arquivo `NOTICE`. Licença MIT.
