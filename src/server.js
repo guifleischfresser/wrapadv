@@ -20,7 +20,7 @@ const { AREAS, areaPorId } = require('./escritorio/areas');
 const { validarCnj } = require('./escritorio/cnj');
 const { detectarNuvem } = require('./escritorio/nuvem');
 const { avisoCaminhoLongo } = require('./escritorio/slug');
-const { prepararRaiz, criarCliente, criarCaso } = require('./escritorio/criar');
+const { prepararRaiz, criarCliente, criarCaso, SUBPASTAS_CASO } = require('./escritorio/criar');
 const { adotarNoLugar } = require('./escritorio/adotar');
 const { escreverEntreMarcas, claudeCaso } = require('./escritorio/claudemd');
 const { varrer, tambemEm, textoTambemEm, arvore } = require('./escritorio/varredura');
@@ -238,8 +238,43 @@ function createApp({
       raiz: { definida: Boolean(cfg.raiz), caminho: cfg.raiz, sugerida: path.join(os.homedir(), 'WrapAdv'), existe: Boolean(cfg.raiz && ehDir(cfg.raiz)), nuvem: detectarNuvem(cfg.raiz || '') },
       modoPadrao, modos: listarModos(),
       avisoTreinamento: { ...AVISO_TREINAMENTO, visto: cfg.avisoTreinamentoVisto },
-      mod: { detectado: fs.existsSync(path.join(os.homedir(), '.claude', 'advogado', 'config.json')) },
+      mod: { detectado: fs.existsSync(path.join(os.homedir(), '.claude', 'advogado', 'config.json')), escritorio: escritorioDoMod() },
     };
+  }
+
+  /** Pasta ESCRITORIO do mod (config.json do assistente jurídico), se existir; senão ~/ESCRITORIO. */
+  function escritorioDoMod() {
+    const cfg = readJson(path.join(os.homedir(), '.claude', 'advogado', 'config.json'), null);
+    const candidatos = [cfg && typeof cfg.escritorio === 'string' ? cfg.escritorio : null, path.join(os.homedir(), 'ESCRITORIO')].filter(Boolean);
+    return candidatos.find(ehDir) || null;
+  }
+
+  /** Arquivos de cada subpasta do caso (só nomes, tamanhos e datas; nunca caminhos). */
+  function arquivosDoCaso(caso) {
+    return SUBPASTAS_CASO.map((nome) => {
+      let itens = [];
+      try {
+        itens = fs.readdirSync(path.join(caso.caminho, nome), { withFileTypes: true })
+          .filter((e) => !e.name.startsWith('.'))
+          .map((e) => {
+            let st = null;
+            try { st = fs.statSync(path.join(caso.caminho, nome, e.name)); } catch { /* sumiu */ }
+            return { nome: e.name, pasta: e.isDirectory(), tamanho: st && !e.isDirectory() ? st.size : null, modificadoEm: st ? st.mtime.toISOString() : null };
+          })
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+      } catch { /* pasta ausente em caso adotado */ }
+      return { nome, total: itens.length, itens: itens.slice(0, 100) };
+    });
+  }
+
+  /** Linhas da tabela do PRAZOS.md do caso: [{ vencimento, oQueFazer, origem, status }]. */
+  function prazosDoCaso(caso) {
+    let texto = '';
+    try { texto = fs.readFileSync(path.join(caso.caminho, 'PRAZOS.md'), 'utf8'); } catch { return []; }
+    return texto.split(/\r?\n/).filter((l) => l.trim().startsWith('|'))
+      .map((l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()))
+      .filter((c) => c.length >= 3 && !/^-+$/.test(c[0].replace(/[:\s]/g, '')) && !/^vencimento$/i.test(c[0]) && c.some(Boolean))
+      .map((c) => ({ vencimento: c[0], oQueFazer: c[1], origem: c[2] || '', status: c[3] || '' }));
   }
 
   function caminhoEscolhido(body) {
@@ -326,6 +361,13 @@ function createApp({
       sendJson(res, 200, { ...view, tambemEm: tambemEm(getIndice(), id, null), tambemEmTexto: textoTambemEm(tambemEm(getIndice(), id, null)) });
     }],
     ['GET', /^\/api\/casos\/([\w-]+)$/, (req, res, [id]) => sendJson(res, 200, casoView(requireCaso(id)))],
+    ['GET', /^\/api\/casos\/([\w-]+)\/arquivos$/, (req, res, [id]) => sendJson(res, 200, arquivosDoCaso(requireCaso(id)))],
+    ['GET', /^\/api\/casos\/([\w-]+)\/resumo$/, (req, res, [id]) => {
+      const caso = requireCaso(id);
+      let dossie = '';
+      try { dossie = fs.readFileSync(path.join(caso.caminho, 'DOSSIE.md'), 'utf8').slice(0, 8000); } catch { /* sem dossiê */ }
+      sendJson(res, 200, { dossie, prazos: prazosDoCaso(caso) });
+    }],
     ['PUT', /^\/api\/casos\/([\w-]+)\/modo$/, async (req, res, [id]) => {
       const caso = requireCaso(id);
       const body = await readBody(req);
