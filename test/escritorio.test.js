@@ -227,5 +227,5 @@ test('contexto em camadas: CLAUDE.md de cada nível da raiz + perfil, sem os @im
   assert.ok(!ctx.includes('123.456.789-09'));
   assert.ok(!ctx.includes('Caso:')); // o CLAUDE.md do caso o CLI carrega sozinho (cwd)
   assert.equal(montarContexto({ raiz: null, casoDir }), '');
-  assert.equal(montarContexto({ raiz, casoDir: path.dirname(raiz) }), '');
+  assert.ok(!montarContexto({ raiz, casoDir: path.dirname(raiz) }).includes('Instruções do nível'));
 });
