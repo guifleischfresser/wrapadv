@@ -326,6 +326,27 @@
       s8.appendChild(el('div', { class: 'placeholder', text: 'Chega na Fase 4. Enquanto isso, mantenha o backup normal do seu computador.' }));
       add(s8, 'Backup');
 
+      // Atalho
+      var sA = secao('atalho', 'Atalho', 'Um ícone do WrapAdv na Área de Trabalho (e no menu) para abrir o app no seu navegador padrão.');
+      var listaAtalho = el('div');
+      var TEXTO_ATALHO = { existe: 'existe', ausente: 'não existe', criado: 'criado', recriado: 'refeito', removido: 'removido', 'ja-existe': 'já existia', 'nao-e-nosso': 'existe, mas não é do WrapAdv (não mexi)' };
+      function mostrarAtalho(r) {
+        listaAtalho.textContent = '';
+        r.itens.forEach(function (i) { listaAtalho.appendChild(linha(i.rotulo, (TEXTO_ATALHO[i.estado] || i.estado) + (i.caminho ? ' — ' + i.caminho : ''), false)); });
+        r.avisos.forEach(function (a) { listaAtalho.appendChild(el('p', { class: 'sub', text: a })); });
+      }
+      function acaoAtalho(acao, msg) {
+        return function () { WA.post('/api/atalho', { acao: acao }).then(function (r) { mostrarAtalho(r); WA.toast(msg); }).catch(WA.erro); };
+      }
+      WA.get('/api/atalho').then(mostrarAtalho).catch(function () { /* sem status */ });
+      sA.appendChild(listaAtalho);
+      var acA = el('div', 'cabeca-acoes');
+      acA.style.marginTop = '14px';
+      acA.appendChild(WA.botao('Criar / recriar atalho', '', acaoAtalho('recriar', 'Atalho criado.')));
+      acA.appendChild(WA.botao('Remover atalho', '', acaoAtalho('remover', 'Atalho removido.')));
+      sA.appendChild(acA);
+      add(sA, 'Atalho');
+
       // Sobre
       var s9 = secao('sobre', 'Sobre');
       s9.appendChild(linha('WrapAdv', st.app.versao, true));

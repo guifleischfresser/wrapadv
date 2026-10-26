@@ -19,5 +19,7 @@ if not exist "node_modules" (
   call npm ci --omit=dev
   if errorlevel 1 ( pause & exit /b 1 )
 )
+rem Cria o atalho na Area de Trabalho so na primeira vez (silencioso).
+node bin\atalho.js --criar --silencioso >nul 2>nul
 node bin\wrapadv.js
 if errorlevel 1 pause

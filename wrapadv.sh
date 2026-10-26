@@ -15,4 +15,6 @@ if [ ! -d node_modules ]; then
   echo "Preparando na primeira vez..."
   npm ci --omit=dev
 fi
+# Cria o atalho na Área de Trabalho só na primeira vez (silencioso).
+node bin/atalho.js --criar --silencioso >/dev/null 2>&1 || true
 exec node bin/wrapadv.js

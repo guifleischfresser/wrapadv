@@ -9,6 +9,8 @@
   },
   "scripts": {
     "start": "node bin/wrapadv.js",
+    "atalho": "node bin/atalho.js --criar",
+    "atalho:remover": "node bin/atalho.js --remover",
     "lint": "eslint .",
     "test": "node scripts/run-tests.js",
     "vendor": "node scripts/vendor.js --verbose",

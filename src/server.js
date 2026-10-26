@@ -25,6 +25,7 @@ const { adotarNoLugar } = require('./escritorio/adotar');
 const { escreverEntreMarcas, claudeCaso } = require('./escritorio/claudemd');
 const { varrer, tambemEm, textoTambemEm, arvore } = require('./escritorio/varredura');
 const { sugerirInclusao } = require('./escritorio/mencoes');
+const atalhoReal = require('./atalho');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const MAX_BODY = 5 * 1024 * 1024;
@@ -37,6 +38,7 @@ const CSP = [
   "default-src 'self'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:", "font-src 'self'",
   "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'",
 ].join('; ');
+const ROTULOS_ATALHO = { desktop: 'Área de Trabalho', iniciar: 'Menu Iniciar', menu: 'Menu de aplicativos', app: 'Aplicativo', 'atalho-desktop': 'Área de Trabalho' };
 const NOMES_CLAUDE = ['claude', 'claude.exe', 'claude.cmd'];
 const AVISO_TREINAMENTO = {
   texto: 'Se você usa uma conta pessoal (Pro/Max), confira em claude.ai → Configurações → Privacidade se o uso das suas conversas para treinamento está desligado. Para dados de clientes, prefira um plano comercial (Team, Enterprise ou API).',
@@ -120,7 +122,7 @@ function validarClaudeBin(valor, env) {
 
 function createApp({
   dataDir = defaultDataDir(), host = '127.0.0.1', log = () => {}, env = process.env, storeDebounceMs, sinalTimeoutMs,
-  abrirTerminal = abrirTerminalReal, plataforma = process.platform,
+  abrirTerminal = abrirTerminalReal, plataforma = process.platform, atalho = atalhoReal,
 } = {}) {
   const store = new Store({ dataDir, debounceMs: storeDebounceMs });
   const token = crypto.randomBytes(24).toString('hex');
@@ -286,9 +288,26 @@ function createApp({
     return resolvido;
   }
 
+  function atalhoView(acao) {
+    try {
+      const r = atalho.executar(acao, { dataDir, env });
+      return { acao, itens: r.itens.map((i) => ({ tipo: i.tipo, rotulo: ROTULOS_ATALHO[i.tipo] || i.tipo, caminho: i.caminho, estado: i.estado })), avisos: r.avisos };
+    } catch (err) {
+      throw new HttpError(422, err.message);
+    }
+  }
+
   // [método, regex, handler(req, res, params, url)]
   const routes = [
     ['GET', /^\/api\/status$/, async (req, res, _p, url) => sendJson(res, 200, await statusView(url.searchParams.get('cli') !== '0'))],
+
+    // Atalho na Área de Trabalho. O cliente manda só a ação; os caminhos são sempre os do próprio app.
+    ['GET', /^\/api\/atalho$/, (req, res) => sendJson(res, 200, atalhoView('status'))],
+    ['POST', /^\/api\/atalho$/, async (req, res) => {
+      const body = await readBody(req);
+      if (!['criar', 'recriar', 'remover'].includes(body.acao)) throw new HttpError(400, 'Ação inválida (criar, recriar ou remover).');
+      sendJson(res, 200, atalhoView(body.acao));
+    }],
 
     ['GET', /^\/api\/config$/, (req, res) => {
       const cfg = store.getConfig();
