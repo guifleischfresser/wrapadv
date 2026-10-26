@@ -235,7 +235,7 @@ function createApp({
     return {
       app: { nome: 'WrapAdv', versao: VERSAO_APP, plataforma },
       cli: { ...cli, caminho: bin ? bin.file : null },
-      raiz: { definida: Boolean(cfg.raiz), caminho: cfg.raiz, existe: Boolean(cfg.raiz && ehDir(cfg.raiz)), nuvem: detectarNuvem(cfg.raiz || '') },
+      raiz: { definida: Boolean(cfg.raiz), caminho: cfg.raiz, sugerida: path.join(os.homedir(), 'WrapAdv'), existe: Boolean(cfg.raiz && ehDir(cfg.raiz)), nuvem: detectarNuvem(cfg.raiz || '') },
       modoPadrao, modos: listarModos(),
       avisoTreinamento: { ...AVISO_TREINAMENTO, visto: cfg.avisoTreinamentoVisto },
       mod: { detectado: fs.existsSync(path.join(os.homedir(), '.claude', 'advogado', 'config.json')) },

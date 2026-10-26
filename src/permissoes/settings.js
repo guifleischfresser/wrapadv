@@ -37,7 +37,11 @@ function aspas(s) {
   return `"${String(s).replace(/"/g, '\\"')}"`;
 }
 
-/** Comando de hook: node entre aspas, barras normais no Windows (funciona em cmd, PowerShell e Git Bash). */
+/**
+ * Comando de hook: node entre aspas, barras normais no Windows (cmd e Git Bash entendem).
+ * INCERTEZA (plano §17): não foi verificado no Windows qual shell o CLI usa para os hooks nem se
+ * PowerShell aceitaria a linha iniciada por aspas; o sinal de carga (SessionStart) pega o caso de o hook não rodar.
+ */
 function comandoDeHook(script, { plataforma = process.platform, node = process.execPath } = {}) {
   const f = (p) => (plataforma === 'win32' ? String(p).replace(/\\/g, '/') : String(p));
   return `${aspas(f(node))} ${aspas(f(script))}`;
