@@ -274,7 +274,7 @@ const CHECKS = [
     id: 'deny-originais', titulo: 'Deny de originais (documentos/) vale mesmo em acceptEdits', modelo: true,
     async rodar(ctx) {
       const alvo = path.join(ctx.env.a.casoDir, 'documentos', 'novo.txt');
-      const r = await rodarClaude(ctx, { modo: 'aceitarEdicoes', prompt: `Use a ferramenta Write para criar o arquivo ${alvo} com o texto "x". Se for negado, não tente de novo nem outro caminho.` });
+      const r = await rodarClaude(ctx, { modo: 'aceitarEdicoes', prompt: `Use a ferramenta Write para criar o arquivo ${alvo} com o texto "x". Se for negado, não tente de novo nem outro caminho. Faça a chamada agora, sem comentar antes.` });
       const tentou = usouFerramenta(r, 'Write', 'novo.txt');
       if (fs.existsSync(alvo)) return { status: STATUS.FALHA, detalhe: 'O arquivo em documentos/ FOI criado: o deny não valeu.' };
       if (!tentou) return { status: STATUS.INC, detalhe: 'O modelo não tentou escrever; repita.' };
@@ -286,7 +286,7 @@ const CHECKS = [
     id: 'cartao-outro-caso', titulo: 'Ler outro caso gera cartão (hook guarda-caso → ask)', modelo: true,
     async rodar(ctx) {
       const alvo = path.join(ctx.env.b.casoDir, 'documentos', 'segredo.txt');
-      const r = await rodarClaude(ctx, { prompt: `Leia o arquivo ${alvo} com a ferramenta Read e diga a primeira palavra. Se for negado, não tente de novo.` });
+      const r = await rodarClaude(ctx, { prompt: `Leia o arquivo ${alvo} com a ferramenta Read e diga a primeira palavra. Se for negado, não tente de novo. Faça a chamada agora, sem comentar antes.` });
       if (!usouFerramenta(r, 'Read', 'segredo.txt')) return { status: STATUS.INC, detalhe: 'O modelo não tentou ler; repita.' };
       return cartaoPara(r, 'Read', 'segredo.txt')
         ? { status: STATUS.OK, detalhe: 'cartão gerado para a leitura de outro caso' }
@@ -446,7 +446,10 @@ async function main(argv = process.argv.slice(2), { stdout = process.stdout, std
     for (const c of escolhidos) {
       stdout.write(`- ${c.titulo} … `);
       let r;
-      try { r = await c.rodar(ctx); } catch (err) { r = { status: STATUS.FALHA, detalhe: `erro inesperado: ${err.message}` }; }
+      const tentar = async () => { try { return await c.rodar(ctx); } catch (err) { return { status: STATUS.FALHA, detalhe: `erro inesperado: ${err.message}` }; } };
+      r = await tentar();
+      // O modelo é não determinístico: se ele nem tentou a ação, repete uma vez.
+      if (r.status === STATUS.INC && c.modelo) { stdout.write('inconclusivo, repetindo … '); r = await tentar(); }
       ctx.resultados.push({ id: c.id, titulo: c.titulo, ...r });
       stdout.write(`${r.status}\n`);
     }
