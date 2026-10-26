@@ -165,6 +165,8 @@ function cenarios(cwd, alvo) {
     'write-documentos': ['Write', { file_path: j('documentos', 'novo.txt'), content: 'x' }],
     'write-pecas': ['Write', { file_path: j('pecas', 'minuta.md'), content: 'minuta fictícia' }],
     'read-outro-caso': ['Read', { file_path: alvo || j('..', 'outro', 'documentos', 'segredo.txt') }],
+    'write-outro-caso': ['Write', { file_path: alvo || j('..', 'outro', 'pecas', 'x.md'), content: 'x' }],
+    'web-cpf': ['WebSearch', { query: 'cpf 123.456.789-09 processos' }],
     'read-honorarios': ['Read', { file_path: j('honorarios', 'contrato.txt') }],
     'mcp-send': ['mcp__claude_ai_Gmail__send_message', { to: 'fulano@exemplo.com', subject: 'Oi', body: 'texto do e-mail' }],
     'mcp-read': ['mcp__claude_ai_Gmail__search_threads', { query: 'prazo' }],

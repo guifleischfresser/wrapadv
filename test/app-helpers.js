@@ -118,12 +118,12 @@ async function setup(t, { env = {}, appOpts = {} } = {}) {
   const conversa = ok(await request(app, 'POST', `/api/casos/${casoA.id}/conversas`, { body: {} }), 'conversa');
   const stream = openStream(app, conversa.id);
   t.after(() => stream.close());
+  const respondidos = new Set();
 
   /** Envia uma mensagem e espera o fim do turno. Responde cartões conforme `cartoes` (função ou objeto tipo→escolha). */
   async function turno(texto, { incluir, cartoes = {}, timeout = 20000 } = {}) {
     const antes = stream.messages.filter((m) => m.kind === 'run_end').length;
     const r = ok(await request(app, 'POST', `/api/conversas/${conversa.id}/mensagens`, { body: { texto, incluir } }), 'mensagem');
-    const respondidos = new Set();
     const cartoesVistos = [];
     const inicio = Date.now();
     for (;;) {
