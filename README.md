@@ -38,6 +38,10 @@ Variáveis úteis: `WRAPADV_HOME` (pasta de dados; padrão `~/.wrapadv`), `WRAPA
 
 ## Atalho na Área de Trabalho
 
+<img src="assets/icone/png/wrapadv-128.png" width="96" alt="Ícone do WrapAdv: balança da justiça com o símbolo do Claude"> 
+
+![Ícone em vários tamanhos, favicon e simulação do atalho](docs/screenshots/07-icone.png)
+
 Na primeira vez que você abre o WrapAdv pelo lançador (`WrapAdv.bat`, `WrapAdv.command` ou `wrapadv.sh`), ele cria um atalho com o ícone da balança (arquivos em `assets/icone/`). Depois é só clicar no atalho: **o app abre no seu navegador padrão** (Edge, Chrome, Firefox, Safari…), sem janela preta de terminal. Se o WrapAdv já estiver aberto, o atalho só leva você até ele.
 
 Se você apagar o atalho de propósito, o lançador **não** o recria sozinho. Para refazer ou remover:

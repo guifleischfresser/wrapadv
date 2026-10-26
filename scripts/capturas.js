@@ -269,6 +269,51 @@ async function main() {
     await foto('06-configuracoes.png');
     await extra('x-config-cheia.png', { fullPage: true });
 
+    // ---------- 07 · ícone e atalho (Configurações → Atalho + prévia do ícone) ----------
+    await page.waitForSelector('#cfg-atalho');
+    await page.evaluate(() => document.getElementById('cfg-atalho').scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(400);
+    await foto('08-config-atalho.png');
+    const b64 = (f) => 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '..', f)).toString('base64');
+    const ic = b64('assets/icone/png/wrapadv-256.png');
+    const fav = b64('public/favicon.png');
+    await page.goto('about:blank'); // fora da origem do app: a CSP do app não se aplica a esta prévia
+    await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
+      body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#f6f4f0;color:#2b2a28}
+      .w{padding:36px 48px} h1{font:600 22px/1.2 Georgia,serif;margin:0 0 4px} p.s{margin:0 0 22px;color:#77736b;font-size:13px}
+      .row{display:flex;gap:28px;align-items:stretch}
+      .card{background:#fff;border-radius:14px;box-shadow:0 1px 3px #0001,0 8px 24px #0000000d;padding:20px;flex:1}
+      .card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a857c;margin:0 0 14px}
+      .tam{display:flex;gap:22px;align-items:flex-end}.tam div{text-align:center;font-size:11px;color:#8a857c}
+      .dk{background:#26262a;border-radius:10px;padding:16px;display:flex;gap:22px;align-items:flex-end;margin-top:14px}
+      .desk{height:250px;border-radius:12px;background:linear-gradient(135deg,#2c5d8f,#7fb0d6);position:relative;overflow:hidden}
+      .desk.mac{background:linear-gradient(135deg,#e9d8c4,#b9c7d9)}
+      .ico{position:absolute;left:22px;top:20px;width:92px;text-align:center;color:#fff;font-size:12px;text-shadow:0 1px 2px #000a}
+      .mac .ico{color:#222;text-shadow:none}
+      .ico img{width:64px;height:64px;display:block;margin:0 auto 6px}
+      .tab{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px 10px 0 0;padding:9px 14px;width:220px;font-size:13px;box-shadow:0 -1px 0 #ddd inset}
+      .bar{background:#dedad3;border-radius:12px;padding:10px 12px 0}
+      .url{background:#fff;padding:8px 14px;border-radius:0 0 10px 10px;font:12px monospace;color:#555}
+    </style></head><body><div class="w">
+      <h1>Ícone do WrapAdv</h1><p class="s">Balança da justiça com o símbolo do Claude, fundo transparente. Os atalhos abaixo são uma simulação ilustrativa; o atalho real é criado por <code>node bin/atalho.js</code>.</p>
+      <div class="row">
+        <div class="card"><h2>Tamanhos (fundo claro e escuro)</h2>
+          <div class="tam">${[16, 32, 48, 64, 128].map((n) => `<div><img src="${ic}" width="${n}" height="${n}"><br>${n}</div>`).join('')}</div>
+          <div class="dk">${[16, 32, 48, 64, 128].map((n) => `<img src="${ic}" width="${n}" height="${n}">`).join('')}</div>
+        </div>
+        <div class="card" style="flex:.8"><h2>Aba do navegador padrão (favicon)</h2>
+          <div class="bar"><div class="tab"><img src="${fav}" width="16" height="16">WrapAdv</div></div>
+          <div class="url">http://127.0.0.1:3790/</div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:24px">
+        <div class="card"><h2>Área de Trabalho — Windows 11 (WrapAdv.lnk)</h2><div class="desk"><div class="ico"><img src="${ic}">WrapAdv</div></div></div>
+        <div class="card"><h2>Área de Trabalho — macOS (WrapAdv.app)</h2><div class="desk mac"><div class="ico"><img src="${ic}">WrapAdv</div></div></div>
+      </div>
+    </div></body></html>`);
+    await page.waitForTimeout(300);
+    await foto('07-icone.png');
+
     // ---------- extras de conferência ----------
     if (extras) {
       await ir('#/', '.card-area');
