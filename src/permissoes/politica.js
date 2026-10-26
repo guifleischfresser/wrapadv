@@ -198,7 +198,6 @@ function classificarCaminho(ctx, abs, escrita) {
   const base = { caminho: abs, caso, avisos: avisosDeSigilo(ctx, caso) };
 
   // Originais imutáveis (valem para qualquer caso).
-  const segs = relCaso || relRaiz || [];
   const fichas = fichasConhecidas(ctx).map((f) => normalizar(ctx, f, '/'));
   const imutavelPor = (() => {
     if (emLista(ctx, nome, ARQUIVOS_IMUTAVEIS)) return `${nome} é gerado pelo app e não é alterado pelo Claude.`;
