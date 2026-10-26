@@ -17,6 +17,7 @@
  *   FAKE_CLAUDE_STATE=<pasta>          registro de sessões (ativa o erro "already in use")
  *   FAKE_CLAUDE_SINAL=sim|nao          dispara (padrão) ou NÃO dispara o hook SessionStart
  *   FAKE_CLAUDE_IGNORA_SETTINGS=1      ignora o --settings por completo (como um settings inválido)
+ *   FAKE_CLAUDE_SEM_REGRAS=1           dispara o SessionStart mas ignora permissions e PreToolUse ("mesmo sem regra no settings")
  *   FAKE_CLAUDE_CENARIO=a,b            ferramentas a pedir; também via marcador __cenario=a,b__ no prompt
  *   FAKE_CLAUDE_ALVO=<caminho>         alvo do cenário read-outro-caso (ou __alvo=<caminho>__)
  *   FAKE_CLAUDE_VERSION, FAKE_CLAUDE_LOGGED=0, FAKE_CLAUDE_PROJECTS, FAKE_CLAUDE_MCP_STATUS,
@@ -179,7 +180,7 @@ async function main() {
   if (subcomando()) return;
   const prompt = await readStdin();
   const cwd = process.cwd();
-  registrar({ args, prompt, pid: process.pid, cwd });
+  registrar({ args, prompt, pid: process.pid, cwd, telemetria: process.env.DISABLE_TELEMETRY, relatorioErros: process.env.DISABLE_ERROR_REPORTING });
 
   const saida = argValue('--output-format');
   if (args.includes('-p') && saida === 'stream-json' && !args.includes('--verbose')) {
@@ -284,11 +285,12 @@ async function main() {
 }
 
 async function usarFerramenta({ ferramenta, input, id, modo, settings, envHooks, sessionId, cwd }) {
-  const perm = (settings && settings.permissions) || {};
+  const semRegras = process.env.FAKE_CLAUDE_SEM_REGRAS === '1';
+  const perm = semRegras ? {} : ((settings && settings.permissions) || {});
   let forcaPerguntar = false;
   let permitidoPorHook = false;
   // 1. Hooks PreToolUse (executados de verdade)
-  for (const g of (settings && settings.hooks && settings.hooks.PreToolUse) || []) {
+  for (const g of (semRegras ? [] : ((settings && settings.hooks && settings.hooks.PreToolUse) || []))) {
     if (!new RegExp(`^(?:${g.matcher || '.*'})$`).test(ferramenta)) continue;
     for (const h of g.hooks || []) {
       const r = rodarHook(h.command, { hook_event_name: 'PreToolUse', session_id: sessionId, cwd, tool_name: ferramenta, tool_input: input, tool_use_id: id, permission_mode: modo }, envHooks);

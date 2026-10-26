@@ -1,0 +1,6 @@
+@font-face { font-family: 'Instrument Sans'; src: url('/vendor/fonts/instrument-sans-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Newsreader'; src: url('/vendor/fonts/newsreader-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('/vendor/fonts/jetbrains-mono-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+body { font-family: 'Instrument Sans', sans-serif; margin: 3rem auto; max-width: 42rem; color: #2b2a28; background: #fff; }
+h1 { font-family: 'Newsreader', serif; font-weight: 400; }
+pre { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; background: #f6f4f1; padding: 1rem; border-radius: 12px; overflow: auto; }
