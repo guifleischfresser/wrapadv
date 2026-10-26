@@ -28,3 +28,10 @@ src/server.js ── índice/varredura (src/escritorio/) ── disco do advogad
 - A política mora num único módulo (`politica.js`), usado pelo gerador do settings, pelos hooks e pelo servidor, com testes POSIX e Windows (`path.win32`).
 - `incluidos.json` só é gravado pelo servidor, por ação do advogado (botão, chip `@caso` ou "Permitir nesta conversa"). Texto solto só gera sugestão.
 - Contexto em camadas: com `--setting-sources user` o CLI só lê o CLAUDE.md do cwd; o app junta raiz, área, cliente e o perfil de escrita em `contexto.md` (`--append-system-prompt-file`).
+
+## Atalho e abertura no navegador
+
+- `src/abrir-navegador.js`: único ponto que abre o navegador **padrão** (`rundll32 url.dll,FileProtocolHandler` no Windows, `open` no macOS, `xdg-open` no Linux). Sem modo app e sem navegador específico.
+- `src/abrir-app.js` + `bin/wrapadv-abrir.js`: o que o atalho roda. Consulta `GET /api/saude` (pública, só `{ app: 'wrapadv', ok: true }`, depois das checagens de Host/Origin); se não responde, inicia o servidor desacoplado e espera até 15 s.
+- `src/atalho.js` + `bin/atalho.js`: cria/recria/remove/lista os atalhos. Só mexe no que tem a marca do WrapAdv (descrição do `.lnk`, `X-WrapAdv=1` no `.desktop`, `br.adv.wrapadv` no `Info.plist`). `~/.wrapadv/atalho.json` guarda que já houve uma decisão, para o lançador não recriar o que foi removido.
+- No Windows o `.lnk` é criado por PowerShell (`-EncodedCommand`), com as pastas vindas de `[Environment]::GetFolderPath`.

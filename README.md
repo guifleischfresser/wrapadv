@@ -21,7 +21,7 @@ App local para o advogado organizar clientes e casos em pastas reais e trabalhar
 **Windows 11 (principal)**
 1. Instale o [Node.js](https://nodejs.org) 20 ou mais novo (versão LTS) e o Claude Code; abra o PowerShell e rode `claude` uma vez para entrar na sua conta.
 2. Baixe e descompacte o WrapAdv numa pasta sua (ex.: `C:\Users\voce\WrapAdv-app`).
-3. Dê dois cliques em **`WrapAdv.bat`**. Na primeira vez ele prepara as dependências; depois abre o navegador em `http://127.0.0.1:3790`.
+3. Dê dois cliques em **`WrapAdv.bat`**. Na primeira vez ele prepara as dependências; depois abre o navegador padrão em `http://127.0.0.1:3790`.
 
 **macOS:** dois cliques em **`WrapAdv.command`** (na primeira vez, clique com o botão direito → Abrir).
 **Linux:** `./wrapadv.sh`.
@@ -35,6 +35,34 @@ npm start            # abre http://127.0.0.1:3790
 **Primeiros passos.** A tela de boas-vindas confere o Claude Code (versão e login) e pergunta onde ficam seus casos: a pasta `ESCRITORIO` do assistente jurídico (se instalado), **uma pasta que você já usa** (adotar no lugar, sem mover nada) ou uma pasta nova. Se a pasta estiver no OneDrive, Google Drive, Dropbox ou iCloud, aparece um aviso, mas nada é bloqueado. Ela também lembra de desligar o uso dos seus dados para treinamento na conta Claude.
 
 Variáveis úteis: `WRAPADV_HOME` (pasta de dados; padrão `~/.wrapadv`), `WRAPADV_PORT`, `CLAUDE_BIN` (caminho do `claude`), `NO_OPEN=1`.
+
+## Atalho na Área de Trabalho
+
+Na primeira vez que você abre o WrapAdv pelo lançador (`WrapAdv.bat`, `WrapAdv.command` ou `wrapadv.sh`), ele cria um atalho com o ícone da balança (arquivos em `assets/icone/`). Depois é só clicar no atalho: **o app abre no seu navegador padrão** (Edge, Chrome, Firefox, Safari…), sem janela preta de terminal. Se o WrapAdv já estiver aberto, o atalho só leva você até ele.
+
+Se você apagar o atalho de propósito, o lançador **não** o recria sozinho. Para refazer ou remover:
+
+```
+npm run atalho              # cria, se não existir
+node bin/atalho.js --recriar
+npm run atalho:remover      # apaga só o que o WrapAdv criou
+node bin/atalho.js --status # mostra o que existe
+node bin/atalho.js --criar --dry-run   # só mostra o que faria
+```
+Também dá para usar os botões em **Configurações → Atalho**. Se você mudar a pasta do WrapAdv de lugar, use `--recriar`.
+
+| Sistema | O que é criado | Onde |
+|---|---|---|
+| **Windows 11** | `WrapAdv.lnk` com o ícone `wrapadv.ico`, que roda `assets\windows\iniciar-oculto.vbs` (janela oculta) | Área de Trabalho (mesmo se estiver no OneDrive: o Windows informa a pasta certa) e Menu Iniciar |
+| **macOS** | `WrapAdv.app` com o ícone `wrapadv.icns` | `~/Applications/WrapAdv.app` e um link na Área de Trabalho |
+| **Linux** | `wrapadv.desktop` com o ícone `wrapadv-256.png` | `~/.local/share/applications/` e a Área de Trabalho |
+
+O atalho executa `bin/wrapadv-abrir.js`: se o servidor ainda não está rodando, ele o inicia em segundo plano (registro em `~/.wrapadv/logs/servidor.log`), espera ficar pronto e abre o navegador. Se a porta (3790, ou `WRAPADV_PORT`) estiver ocupada por outro programa, abre uma página de aviso e grava em `~/.wrapadv/logs/atalho.log`.
+
+**Se o computador reclamar do atalho**
+- *Windows (SmartScreen / "Windows protegeu o computador"):* clique em **Mais informações → Executar assim mesmo**. O atalho só chama o Node.js da sua máquina e os arquivos desta pasta.
+- *macOS (Gatekeeper, "não é possível abrir"):* clique com o botão direito em `WrapAdv.app` → **Abrir** → **Abrir**. Se ainda bloquear, vá em Ajustes do Sistema → Privacidade e Segurança → **Abrir mesmo assim**.
+- *Linux (GNOME mostra "não confiável"):* clique com o botão direito no atalho → **Permitir execução** (o WrapAdv já tenta marcar como confiável).
 
 ## Antes de usar com dados de clientes
 
