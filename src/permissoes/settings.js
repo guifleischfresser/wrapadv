@@ -46,15 +46,16 @@ function comandoDeHook(script, { plataforma = process.platform, node = process.e
 function gerarSettings({
   modo, raiz, casoDir, fichaDir, estiloDir, casosAdotadosFora = [], indicePath, incluidosPath, dataDir,
   url, token, runId, plataforma = process.platform, node = process.execPath, comSinal = true,
-  scripts = {},
+  scripts = {}, realpath,
 }) {
   const def = definicaoDoModo(modo);
   const rule = (ferr, abs, sufixo = '/**') => `${ferr}(${caminhoDeRegra(abs, plataforma)}${sufixo})`;
   const regra = (ferr, abs) => `${ferr}(${caminhoDeRegra(abs, plataforma)})`;
-  const R = normalizar({ plataforma }, raiz, '/');
-  const C = normalizar({ plataforma }, casoDir, '/');
-  const F = fichaDir ? normalizar({ plataforma }, fichaDir, '/') : null;
-  const E = estiloDir ? normalizar({ plataforma }, estiloDir, '/') : null;
+  const N = { plataforma, realpath };
+  const R = normalizar(N, raiz, '/');
+  const C = normalizar(N, casoDir, '/');
+  const F = fichaDir ? normalizar(N, fichaDir, '/') : null;
+  const E = estiloDir ? normalizar(N, estiloDir, '/') : null;
 
   const allow = [rule('Read', C), 'Glob', 'Grep'];
   if (F) allow.push(rule('Read', F));
@@ -80,7 +81,7 @@ function gerarSettings({
   negarEdicao(`${rootP}/**/CLAUDE.md`);
   negarEdicao(`${rootP}/**/.claude/**`);
   // Casos adotados fora da raiz e o caso aberto (caminhos absolutos).
-  const extras = new Set([C, ...casosAdotadosFora.map((c) => normalizar({ plataforma }, c, '/'))]);
+  const extras = new Set([C, ...casosAdotadosFora.map((c) => normalizar(N, c, '/'))]);
   for (const c of extras) {
     for (const d of DIRS_IMUTAVEIS) negarEdicao(`${caminhoDeRegra(c, plataforma)}/${d}/**`);
     negarEdicao(`${caminhoDeRegra(c, plataforma)}/caso.json`);
@@ -96,7 +97,7 @@ function gerarSettings({
     deny.push(`${f}(**/*.pfx)`, `${f}(**/*.p12)`, `${f}(**/.env)`, `${f}(**/.env.*)`);
   }
   if (dataDir) {
-    const D = normalizar({ plataforma }, dataDir, '/');
+    const D = normalizar(N, dataDir, '/');
     for (const f of ['Read', ...FERRAMENTAS_EDICAO]) deny.push(rule(f, D));
   }
   deny.push('Read(~/.ssh/**)', 'Edit(~/.ssh/**)', 'Write(~/.ssh/**)');
@@ -115,7 +116,7 @@ function gerarSettings({
     WRAPADV_CASO: C,
     WRAPADV_INDICE: indicePath,
     WRAPADV_INCLUIDOS: incluidosPath,
-    WRAPADV_HOME: dataDir ? normalizar({ plataforma }, dataDir, '/') : '',
+    WRAPADV_HOME: dataDir ? normalizar(N, dataDir, '/') : '',
     WRAPADV_URL: url || '',
     WRAPADV_TOKEN: token || '',
     WRAPADV_RUN_ID: runId || '',
