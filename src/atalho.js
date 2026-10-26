@@ -299,7 +299,8 @@ function executarArquivos(acao, alvos, c) {
   });
 }
 
-const arquivoEstado = (c) => c.P.join(c.dataDir, 'atalho.json');
+// Estado local do app: caminho NATIVO (não c.P, que nos testes pode ser path.win32 em outro SO).
+const arquivoEstado = (c) => path.join(c.dataDir, 'atalho.json');
 
 /**
  * Executa uma ação. `silencioso` (usado pelos lançadores) só cria se nunca houve decisão registrada:

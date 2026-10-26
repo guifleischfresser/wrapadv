@@ -3,6 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+// Pastas de dados temporárias reais (o estado do atalho é gravado nelas); apagadas no fim.
+const _tmps = [];
+function tmpDados() { const d = require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(), 'wrapadv-atalho-')); _tmps.push(d); return d; }
+test.after(() => { for (const d of _tmps) require('node:fs').rmSync(d, { recursive: true, force: true }); });
 const { tmpDir } = require('./helpers');
 const A = require('../src/atalho');
 
@@ -162,7 +166,7 @@ test('PowerShell: usa GetFolderPath Desktop e Programs, IconLocation com o .ico 
   assert.ok(fs.existsSync(path.join(RAIZ_APP, 'assets', 'windows', 'iniciar-oculto.vbs')));
   let recebido;
   const spawnSync = (cmd, args, o) => { recebido = { cmd, args, o }; return { status: 0, stdout: 'desktop\tC:\\U\\Desktop\\WrapAdv.lnk\tcriado\r\niniciar\tC:\\U\\Programs\\WrapAdv.lnk\tcriado\r\n' }; };
-  const r = A.executar('criar', { plataforma: 'win32', appDir: RAIZ_APP, execPath: 'C:\\Program Files\\nodejs\\node.exe', spawnSync, dataDir: path.join(require('node:os').tmpdir(), 'wrapadv-nao-grava'), dryRun: false, fs: { existsSync: () => true }, home: 'C:\\U', env: {} });
+  const r = A.executar('criar', { plataforma: 'win32', appDir: RAIZ_APP, execPath: 'C:\\Program Files\\nodejs\\node.exe', spawnSync, dataDir: tmpDados(), dryRun: false, fs: { existsSync: () => true }, home: 'C:\\U', env: {} });
   assert.deepEqual(r.itens.map((i) => [i.tipo, i.estado]), [['desktop', 'criado'], ['iniciar', 'criado']]);
   assert.equal(recebido.cmd, 'powershell.exe');
   assert.equal(recebido.o.windowsHide, true);
@@ -184,7 +188,7 @@ test('PowerShell: caminhos com espaço, acento, apóstrofo e aspas curvas sobrev
   const node = "C:\\Arquivos de Programas\\node js\\node.exe";
   const chamadas = [];
   const spawnSync = (cmd, args) => { chamadas.push(args); return { status: 0, stdout: '' }; };
-  A.executar('recriar', { plataforma: 'win32', appDir, execPath: node, spawnSync, dryRun: false, fs: { existsSync: () => true }, dataDir: path.join(require('node:os').tmpdir(), 'wrapadv-nao-grava-2'), env: {} });
+  A.executar('recriar', { plataforma: 'win32', appDir, execPath: node, spawnSync, dryRun: false, fs: { existsSync: () => true }, dataDir: tmpDados(), env: {} });
   const s = decodificar(chamadas[0]);
   assert.equal(literalPs(s, 'raiz'), appDir);
   assert.equal(literalPs(s, 'node'), node);
@@ -197,7 +201,7 @@ test('PowerShell: caminhos com espaço, acento, apóstrofo e aspas curvas sobrev
 });
 
 test('PowerShell: remover e status passam a ação; falha do PowerShell vira erro claro; dry-run não chama nada', () => {
-  const dataDir = path.join(require('node:os').tmpdir(), 'wrapadv-nao-grava-3');
+  const dataDir = tmpDados();
   const base = { plataforma: 'win32', appDir: 'C:\\App', execPath: 'C:\\n\\node.exe', fs: { existsSync: () => true }, dataDir, env: {} };
   const vistos = [];
   const ok = (cmd, args) => { vistos.push(literalPs(decodificar(args), 'acao')); return { status: 0, stdout: 'desktop\tC:\\D\\WrapAdv.lnk\texiste\n' }; };
