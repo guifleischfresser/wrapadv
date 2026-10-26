@@ -141,7 +141,7 @@ function argExec(s) {
 const valorDesktop = (s) => String(s).replace(/\\/g, '\\\\');
 
 function gerarDesktop({ node, appDir, icone }) {
-  const exec = `${argExec(node)} ${argExec(path.posix.join(appDir.split('\\').join('/'), 'bin', 'wrapadv-abrir.js'))}`;
+  const exec = `${argExec(node)} ${argExec(`${appDir}/bin/wrapadv-abrir.js`)}`;
   semControle(icone);
   return [
     '[Desktop Entry]',
