@@ -553,6 +553,13 @@ function createApp({
     const safeMethod = req.method === 'GET' || req.method === 'HEAD';
     if (origin !== undefined && !allowedOrigins().has(origin)) throw new HttpError(403, 'Origem não permitida');
 
+    // Saúde pública mínima: só diz que é o WrapAdv (o atalho usa para saber se já está rodando).
+    // Vem depois da checagem de Host e Origin e não expõe dados nem token.
+    if (pathname === '/api/saude') {
+      if (!safeMethod) throw new HttpError(405, 'Método não permitido');
+      return sendJson(res, 200, { app: 'wrapadv', ok: true });
+    }
+
     if (pathname === '/api/interno/permissao' || pathname === '/api/interno/sessao-carregada') {
       if (req.method !== 'POST') throw new HttpError(405, 'Método não permitido');
       if (origin !== undefined) throw new HttpError(403, 'Origem não permitida');

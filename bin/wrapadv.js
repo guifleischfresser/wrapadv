@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 // Origem: guifleischfresser/claude-code-wrap@430b050 (bin/ccw.js), MIT. Adaptado para o WrapAdv.
-const { spawn } = require('node:child_process');
 const { createApp } = require('../src/server');
+const { abrirNavegador } = require('../src/abrir-navegador');
 
 function parseArgs(argv) {
   const out = { open: true, port: undefined };
@@ -15,20 +15,6 @@ function parseArgs(argv) {
   return out;
 }
 
-function openBrowser(url) {
-  let child;
-  if (process.platform === 'win32') {
-    // start trata o primeiro argumento entre aspas como título da janela.
-    child = spawn('cmd', ['/c', 'start', '""', url], { windowsVerbatimArguments: true, stdio: 'ignore', detached: true, windowsHide: true });
-  } else if (process.platform === 'darwin') {
-    child = spawn('open', [url], { stdio: 'ignore', detached: true });
-  } else {
-    child = spawn('xdg-open', [url], { stdio: 'ignore', detached: true });
-  }
-  child.on('error', () => console.log(`Abra no navegador: ${url}`));
-  child.unref();
-}
-
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const envPort = Number(process.env.WRAPADV_PORT || process.env.PORT);
@@ -39,7 +25,7 @@ async function main() {
   console.log(`WrapAdv rodando em ${url}`);
   console.log(`Dados em ${app.store.dataDir}`);
   const noOpen = !opts.open || ['1', 'true', 'yes'].includes(String(process.env.NO_OPEN || '').toLowerCase());
-  if (!noOpen) openBrowser(url);
+  if (!noOpen) abrirNavegador(url, { onError: () => console.log(`Abra no navegador: ${url}`) });
 
   let closing = false;
   const shutdown = () => {
