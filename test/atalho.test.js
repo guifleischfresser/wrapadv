@@ -51,9 +51,12 @@ function literalPs(script, variavel) {
 test('.desktop: campos, Exec com escape e Icon apontando para o PNG que existe', () => {
   const icone = path.join(RAIZ_APP, 'assets', 'icone', 'png', 'wrapadv-256.png');
   assert.ok(fs.existsSync(icone));
-  const txt = A.gerarDesktop({ node: '/usr/bin/node', appDir: RAIZ_APP, icone });
+  // O .desktop só existe no Linux: o conteúdo é conferido com um caminho POSIX (no Windows o
+  // caminho real teria "\\", que a especificação do .desktop escapa).
+  const iconePosix = '/opt/wrapadv/assets/icone/png/wrapadv-256.png';
+  const txt = A.gerarDesktop({ node: '/usr/bin/node', appDir: RAIZ_APP, icone: iconePosix });
   const linhas = txt.split('\n');
-  for (const l of ['[Desktop Entry]', 'Type=Application', 'Name=WrapAdv', 'Terminal=false', 'Categories=Office;', A.MARCA_DESKTOP, `Icon=${icone}`]) assert.ok(linhas.includes(l), l);
+  for (const l of ['[Desktop Entry]', 'Type=Application', 'Name=WrapAdv', 'Terminal=false', 'Categories=Office;', A.MARCA_DESKTOP, `Icon=${iconePosix}`]) assert.ok(linhas.includes(l), l);
   assert.deepEqual(lerExec(linhas.find((l) => l.startsWith('Exec='))), ['/usr/bin/node', `${RAIZ_APP}/bin/wrapadv-abrir.js`]);
 });
 
