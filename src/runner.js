@@ -20,6 +20,7 @@ const { classificar } = require('./permissoes/politica');
 const { montarCartao } = require('./permissoes/cartoes');
 const { lerIncluidos, incluirCaso, removerCaso } = require('./escritorio/incluidos');
 const { resolverMencoes, anexoDoPrompt } = require('./escritorio/mencoes');
+const { montarContexto } = require('./escritorio/contexto');
 
 const MCP_SCRIPT = path.join(__dirname, '..', 'bin', 'permission-mcp.js');
 const STDERR_TAIL = 4000;
@@ -264,7 +265,14 @@ class RunManager {
       });
     }
     const addDirs = [caso.fichaDir, estiloDir].filter((d) => d && fs.existsSync(d));
-    return { dir, settingsPath, mcpConfigPath, addDirs };
+    // Contexto em camadas: o CLI não carrega os CLAUDE.md das pastas-mãe com --setting-sources user.
+    const contexto = montarContexto({ raiz, casoDir: caso.caminho });
+    let contextoPath = null;
+    if (contexto) {
+      contextoPath = path.join(dir, 'contexto.md');
+      fs.writeFileSync(contextoPath, contexto, { mode: 0o600 });
+    }
+    return { dir, settingsPath, mcpConfigPath, addDirs, contextoPath };
   }
 
   /** Dados para "Abrir no terminal": mesmo settings (sem o hook de sinal, que não tem quem escute), setting-sources e modo. */
@@ -274,7 +282,7 @@ class RunManager {
     if (!bin) throw httpError(400, 'Claude Code CLI não encontrado.');
     const modo = this._modoDoCaso(caso);
     const s = this._prepararSessao({ tarefa, caso, indice, modo, run: null, terminal: true });
-    const args = montarArgsTerminal({ modo, sessionId: tarefa.sessionId, settingsPath: s.settingsPath, addDirs: s.addDirs, retomar: tarefa.sessaoIniciada });
+    const args = montarArgsTerminal({ modo, sessionId: tarefa.sessionId, settingsPath: s.settingsPath, addDirs: s.addDirs, retomar: tarefa.sessaoIniciada, contextoPath: s.contextoPath });
     return { bin: bin.file, args, cwd: caso.caminho };
   }
 
@@ -344,7 +352,7 @@ class RunManager {
     try {
       args = montarArgs({
         modo, sessionId, primeiroTurno: !tarefa.sessaoIniciada, settingsPath: sessao.settingsPath,
-        mcpConfigPath: sessao.mcpConfigPath, addDirs: sessao.addDirs, modelo: this.env.WRAPADV_MODELO || undefined,
+        mcpConfigPath: sessao.mcpConfigPath, addDirs: sessao.addDirs, contextoPath: sessao.contextoPath, modelo: this.env.WRAPADV_MODELO || undefined,
       });
     } catch (err) {
       run.abortMsg = 'Configuração da conversa inválida.';

@@ -210,3 +210,22 @@ test('menções: ids estruturados resolvem; texto livre só sugere', () => {
   assert.deepEqual(sugerirInclusao('olha o caso cobranca beltrano x acme', indice, { excluir: ['b'] }).map((s) => s.casoId), []);
   assert.deepEqual(sugerirInclusao('nada a ver', indice), []);
 });
+
+test('contexto em camadas: CLAUDE.md de cada nível da raiz + perfil, sem os @imports (o CLI não os carrega com --setting-sources user)', (t) => {
+  const { montarContexto, niveisAcima } = require('../src/escritorio/contexto');
+  const raiz = path.join(tmpDir(t), 'Esc');
+  const { cliente } = criarCliente(raiz, { tipo: 'PF', nome: 'Fulano de Tal', documento: '123.456.789-09', areas: ['trabalhista'] });
+  const { casoDir } = criarCaso(raiz, { clienteId: cliente.id, area: 'trabalhista', assunto: 'x', numeroCnj: cnjValido() });
+  fs.writeFileSync(path.join(raiz, 'ESTILO', 'perfil-de-escrita.md'), '# Perfil\n\nMARCADOR-PERFIL\n');
+  assert.deepEqual(niveisAcima(raiz, casoDir).map((d) => path.relative(raiz, d)), ['', 'trabalhista', path.join('trabalhista', 'fulano-de-tal-pf')]);
+  const ctx = montarContexto({ raiz, casoDir });
+  assert.match(ctx, /Instruções do nível: escritório/);
+  assert.match(ctx, /Instruções do nível: trabalhista\n/);
+  assert.match(ctx, /Instruções do nível: trabalhista\/fulano-de-tal-pf/);
+  assert.match(ctx, /MARCADOR-PERFIL/);
+  assert.ok(!ctx.includes('@ESTILO'));
+  assert.ok(!ctx.includes('123.456.789-09'));
+  assert.ok(!ctx.includes('Caso:')); // o CLAUDE.md do caso o CLI carrega sozinho (cwd)
+  assert.equal(montarContexto({ raiz: null, casoDir }), '');
+  assert.equal(montarContexto({ raiz, casoDir: path.dirname(raiz) }), '');
+});

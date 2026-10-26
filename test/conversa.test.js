@@ -32,6 +32,12 @@ test('argumentos do §5.1: manual, setting-sources user, settings, add-dir, mcp,
   assert.ok(addDirs.some((d) => d.endsWith('ESTILO')));
   assert.ok(addDirs.some((d) => d.includes(`_cadastro`)));
   assert.equal(path.basename(a1.cwd), path.basename(s.casoA.caminho));
+  const ctxArq = valor(a, '--append-system-prompt-file');
+  assert.equal(path.dirname(ctxArq), path.dirname(valor(a, '--settings')));
+  const ctxTxt = fs.readFileSync(ctxArq, 'utf8');
+  assert.match(ctxTxt, /Instruções do nível: escritório/);
+  assert.match(ctxTxt, /Instruções do nível: trabalhista/);
+  assert.match(ctxTxt, /Perfil de escrita do advogado/);
   assert.equal(a1.telemetria, '1');
   assert.equal(a1.relatorioErros, '1');
   assert.ok(!a.join(' ').match(/bypass|dangerously/i));

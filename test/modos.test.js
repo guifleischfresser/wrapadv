@@ -57,3 +57,11 @@ test('modoPadrao no config muda o modo sem alterar código', () => {
     assert.equal(args[args.indexOf('--permission-mode') + 1], MODOS[chave].cli);
   }
 });
+
+test('--append-system-prompt-file só entra quando há contexto; terminal recebe o mesmo', () => {
+  const sem = montarArgs({ ...BASE, modo: 'perguntar' });
+  assert.ok(!sem.includes('--append-system-prompt-file'));
+  const com = montarArgs({ ...BASE, modo: 'perguntar', contextoPath: '/h/s/contexto.md' });
+  assert.equal(com[com.indexOf('--append-system-prompt-file') + 1], '/h/s/contexto.md');
+  assert.equal(com.indexOf('--mcp-config') > com.indexOf('--append-system-prompt-file'), true);
+});

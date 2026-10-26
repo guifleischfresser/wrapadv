@@ -19,9 +19,10 @@ const VERSAO_MINIMA_CLI = '2.1.309';
  * @param {string} o.settingsPath settings.json da sessão
  * @param {string} o.mcpConfigPath mcp.json da sessão
  * @param {string[]} [o.addDirs] ficha do cliente e ESTILO/ (somente leitura por regra)
+ * @param {string} [o.contextoPath] contexto em camadas (raiz/área/cliente + perfil): --append-system-prompt-file
  * @param {string} [o.modelo]
  */
-function montarArgs({ modo, sessionId, primeiroTurno, settingsPath, mcpConfigPath, addDirs = [], modelo } = {}) {
+function montarArgs({ modo, sessionId, primeiroTurno, settingsPath, mcpConfigPath, addDirs = [], modelo, contextoPath } = {}) {
   const def = definicaoDoModo(modo);
   if (!SESSION_ID_RE.test(String(sessionId || ''))) throw new Error('session_id inválido');
   if (!settingsPath || !mcpConfigPath) throw new Error('settings e mcp-config são obrigatórios');
@@ -30,6 +31,8 @@ function montarArgs({ modo, sessionId, primeiroTurno, settingsPath, mcpConfigPat
   args.push('--setting-sources', 'user');
   args.push('--settings', settingsPath);
   for (const d of addDirs) if (d) args.push('--add-dir', d);
+  // Com --setting-sources user o CLI não carrega os CLAUDE.md das pastas-mãe: o app injeta o contexto.
+  if (contextoPath) args.push('--append-system-prompt-file', contextoPath);
   // --mcp-config é variádico; o próximo argumento começa com "--", então não há ambiguidade.
   args.push('--mcp-config', mcpConfigPath, '--permission-prompt-tool', PERMISSION_TOOL);
   if (modelo) {
@@ -41,10 +44,11 @@ function montarArgs({ modo, sessionId, primeiroTurno, settingsPath, mcpConfigPat
 }
 
 /** Argumentos do modo interativo ("Abrir no terminal"): mesmos settings, setting-sources e modo. */
-function montarArgsTerminal({ modo, sessionId, settingsPath, addDirs = [], retomar = false } = {}) {
+function montarArgsTerminal({ modo, sessionId, settingsPath, addDirs = [], retomar = false, contextoPath } = {}) {
   const def = definicaoDoModo(modo);
   const args = ['--permission-mode', def.cli, '--setting-sources', 'user', '--settings', settingsPath];
   for (const d of addDirs) if (d) args.push('--add-dir', d);
+  if (contextoPath) args.push('--append-system-prompt-file', contextoPath);
   if (retomar && SESSION_ID_RE.test(String(sessionId || ''))) args.push('--resume', sessionId);
   return args;
 }
