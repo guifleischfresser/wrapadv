@@ -32,3 +32,50 @@ jobs:
         run: |
           node scripts/vendor.js
           git diff --exit-code -- public/vendor
+      # O runner é descartável: aqui o atalho é criado DE VERDADE e conferido, depois removido.
+      - name: Atalho de verdade (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          node bin/atalho.js --criar
+          $desk = [Environment]::GetFolderPath('Desktop')
+          $prog = [Environment]::GetFolderPath('Programs')
+          $ws = New-Object -ComObject WScript.Shell
+          foreach ($p in @($desk, $prog)) {
+            $lnk = Join-Path $p 'WrapAdv.lnk'
+            if (-not (Test-Path -LiteralPath $lnk)) { throw "faltou $lnk" }
+            $s = $ws.CreateShortcut($lnk)
+            Write-Output "$lnk -> $($s.TargetPath) $($s.Arguments) | ícone: $($s.IconLocation)"
+            if ($s.IconLocation -notlike '*assets\icone\wrapadv.ico,0') { throw "IconLocation inesperado: $($s.IconLocation)" }
+            if ($s.TargetPath -notlike '*wscript.exe') { throw "TargetPath inesperado: $($s.TargetPath)" }
+          }
+          node bin/atalho.js --criar
+          node bin/atalho.js --remover
+          if (Test-Path -LiteralPath (Join-Path $desk 'WrapAdv.lnk')) { throw 'remover não removeu' }
+      - name: Atalho de verdade (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p ~/Desktop
+          node bin/atalho.js --criar
+          APP=~/Applications/WrapAdv.app
+          plutil -lint "$APP/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$APP/Contents/Info.plist")" = wrapadv
+          test -s "$APP/Contents/Resources/wrapadv.icns"
+          test -x "$APP/Contents/MacOS/WrapAdv"
+          test -L ~/Desktop/WrapAdv.app
+          node bin/atalho.js --remover
+          test ! -e "$APP"
+      - name: Atalho de verdade (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p ~/Desktop
+          node bin/atalho.js --criar
+          F=~/.local/share/applications/wrapadv.desktop
+          cat "$F"
+          grep -q '^Icon=.*/assets/icone/png/wrapadv-256.png$' "$F"
+          test -x ~/Desktop/wrapadv.desktop
+          if command -v desktop-file-validate >/dev/null; then desktop-file-validate "$F"; fi
+          node bin/atalho.js --remover
+          test ! -e "$F"
