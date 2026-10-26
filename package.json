@@ -4,13 +4,16 @@
   "private": true,
   "description": "App local de casos para advogados, com o Claude Code embutido",
   "license": "MIT",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node bin/wrapadv.js",
     "lint": "eslint .",
     "test": "node scripts/run-tests.js",
     "vendor": "node scripts/vendor.js --verbose",
     "verificar-cli": "node scripts/verificar-cli.js",
+    "capturas": "node scripts/capturas.js",
     "postinstall": "node scripts/vendor.js"
   },
   "dependencies": {
@@ -23,8 +26,11 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
-    "globals": "^17.13.0"
+    "globals": "^17.13.0",
+    "playwright-core": "^1.64.1"
   },
   "main": "src/server.js",
-  "bin": { "wrapadv": "bin/wrapadv.js" }
+  "bin": {
+    "wrapadv": "bin/wrapadv.js"
+  }
 }

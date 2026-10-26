@@ -4,16 +4,55 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="wrapadv-token" content="__WRAPADV_TOKEN__">
+  <meta name="color-scheme" content="light">
   <title>WrapAdv</title>
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <main>
-    <h1>WrapAdv</h1>
-    <p>Página provisória: a interface completa chega no bloco 2.</p>
-    <pre id="status">Carregando…</pre>
-  </main>
+  <!-- Gradientes do ícone de pasta (compartilhados por todos os SVGs inline) -->
+  <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="g-manila" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#F6E3A8"/><stop offset="1" stop-color="#E9B866"/>
+      </linearGradient>
+      <linearGradient id="g-costas" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#E7C77F"/><stop offset="1" stop-color="#D9A24F"/>
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <a class="pular" href="#view">Ir para o conteúdo</a>
+  <header class="topo" id="topo">
+    <a class="marca" href="#/" aria-label="WrapAdv, início">
+      <span class="marca-icone" id="marca-icone"></span>
+      <span class="marca-nome">WrapAdv</span>
+    </a>
+    <button class="busca-botao" id="busca-botao" type="button" aria-label="Buscar (Ctrl ou Command + K)">
+      <span class="busca-icone" id="busca-icone"></span>
+      <span class="busca-texto">Buscar cliente, processo ou assunto</span>
+      <kbd id="busca-kbd">Ctrl K</kbd>
+    </button>
+    <nav class="topo-acoes" aria-label="Ações">
+      <a class="btn btn-primario" id="topo-novo" href="#/novo"></a>
+      <a class="btn-icone" id="topo-config" href="#/config" aria-label="Configurações" title="Configurações"></a>
+    </nav>
+  </header>
+
+  <div class="corpo" id="corpo">
+    <nav class="arvore-lateral" id="arvore" aria-label="Escritório"></nav>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <script src="/vendor/marked.umd.js"></script>
+  <script src="/vendor/purify.min.js"></script>
+  <script src="/util.js"></script>
+  <script src="/diff.js"></script>
+  <script src="/render.js"></script>
+  <script src="/telas.js"></script>
+  <script src="/config.js"></script>
+  <script src="/conversa.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

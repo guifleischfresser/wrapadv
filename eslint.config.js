@@ -18,7 +18,12 @@ module.exports = [
     files: ['public/**/*.js'],
     languageOptions: {
       sourceType: 'script',
-      globals: { ...globals.browser, marked: 'readonly', DOMPurify: 'readonly', module: 'readonly' },
+      globals: { ...globals.browser, marked: 'readonly', DOMPurify: 'readonly', WrapDiff: 'readonly', module: 'readonly' },
     },
+  },
+  {
+    // Callbacks de page.evaluate() rodam no navegador.
+    files: ['scripts/capturas.js'],
+    languageOptions: { globals: { document: 'readonly', window: 'readonly' } },
   },
 ];
