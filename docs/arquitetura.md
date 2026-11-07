@@ -29,3 +29,21 @@ src/server.js ── índice/varredura (src/escritorio/) ── disco do advogad
 - `incluidos.json` só é gravado pelo servidor, por ação do advogado (botão, chip `@caso` ou "Permitir nesta conversa"). Texto solto só gera sugestão.
 - Contexto em camadas: com `--setting-sources user` o CLI só lê o CLAUDE.md do cwd; o app junta raiz, área, cliente e o perfil de escrita em `contexto.md` (`--append-system-prompt-file`).
 
+## Modo demo
+
+Guia de uso em [`demo.md`](demo.md). Liga por `modoDemo` em `config.json` ou por `WRAPADV_DEMO=1`.
+
+```
+src/escritorio/demo-varredura.js  um readdir da raiz → casos fictícios (sem recursão, sem abrir arquivos)
+src/server.js                     índice do demo no lugar de varrer(); rotas que gravam → 409; resumo e arquivos inventados
+public/demo.js                    tela #/demo e confirmação de abrir o Claude
+src/runner.js                     caso.demo: modo e contexto fixos; sem ESTILO, ficha, --add-dir nem terminal
+src/permissoes/politica.js        restringirDemo(): só devolve resposta igual ou mais restritiva que a normal
+src/permissoes/settings.js        deny de Edit/Write/Bash/rede sem caminho; hook de comandos e rede; o validador exige os dois
+```
+
+- O caso é marcado como demo só pelo servidor, ao montar o índice: nada lido do disco consegue definir `demo`.
+- O hook lê `WRAPADV_DEMO=1` do `env` do settings da sessão, então o demo vale por conversa, não por processo.
+- Conversa no demo exige `confirmarClaudeDemo: true`. Sem ela, nenhum processo do Claude é iniciado.
+- Trocar de modo ou de raiz encerra as conversas em andamento.
+
