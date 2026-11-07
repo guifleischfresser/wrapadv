@@ -1,0 +1,27 @@
+WrapAdv
+Copyright (c) 2026 Guilherme Fleischfresser — MIT (ver LICENSE)
+
+Partes deste projeto foram copiadas ou adaptadas de
+guifleischfresser/claude-code-wrap@430b050 (MIT, mesmo autor).
+Cada arquivo traz no cabeçalho a nota de origem.
+
+Arquivo de origem (claude-code-wrap)      → destino (WrapAdv)
+src/which.js                              → src/which.js (cópia)
+src/proc.js                               → src/proc.js (cópia)
+src/ndjson.js                             → src/ndjson.js (cópia)
+src/store.js                              → src/store.js (adaptado)
+src/claude-args.js                        → src/claude-args.js (reescrito)
+src/runner.js                             → src/runner.js (adaptado)
+src/server.js                             → src/server.js (núcleo de segurança mantido, rotas novas)
+bin/permission-mcp.js                     → bin/permission-mcp.js (renomeado wrapadv/aprovar)
+bin/ccw.js                                → bin/wrapadv.js (adaptado)
+scripts/vendor.js                         → scripts/vendor.js (adaptado)
+scripts/run-tests.js                      → scripts/run-tests.js (cópia)
+eslint.config.js                          → eslint.config.js (adaptado)
+.github/workflows/ci.yml                  → .github/workflows/ci.yml (adaptado)
+.gitattributes                            → .gitattributes (cópia)
+test/fixtures/fake-claude*                → test/fixtures/fake-claude* (estendido)
+
+Bibliotecas vendorizadas em public/vendor (marked, DOMPurify, fontes
+Instrument Sans, Newsreader e JetBrains Mono via @fontsource) mantêm suas
+licenças originais (MIT / OFL-1.1).

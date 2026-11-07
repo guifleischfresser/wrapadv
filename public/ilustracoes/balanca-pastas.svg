@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 200" role="img" aria-label="Balança com duas pastas vazias">
+  <ellipse cx="140" cy="186" rx="86" ry="6" fill="#EFECE6"/>
+  <g fill="none" stroke="#6F6A61" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M140 38v140M112 178h56"/>
+    <path d="M60 58h160" stroke-width="2"/>
+    <circle cx="140" cy="32" r="7" fill="#DCE8F5"/>
+    <path d="M60 58L36 118M60 58l24 60M220 58l-24 60M220 58l24 60" stroke-width="1"/>
+    <path d="M26 118h68c0 16-15 26-34 26s-34-10-34-26z" fill="#F6E7BE"/>
+    <path d="M186 118h68c0 16-15 26-34 26s-34-10-34-26z" fill="#F6E7BE"/>
+    <path d="M40 100v-12a3 3 0 013-3h10l4 4h16a3 3 0 013 3v8z" fill="#FFFFFF"/>
+    <path d="M40 100h40v18H40z" fill="#DCE8F5"/>
+    <path d="M200 100v-12a3 3 0 013-3h10l4 4h16a3 3 0 013 3v8z" fill="#FFFFFF"/>
+    <path d="M200 100h40v18h-40z" fill="#F4D9D2"/>
+  </g>
+</svg>
