@@ -7,6 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { AREAS } = require('./areas');
 const { detectarNuvem } = require('./nuvem');
+const { POLITICA_REDACAO } = require('./redacao');
 
 const AREA_DEMO = 'outros';
 const MSG_PERMISSAO = 'Sem permissão para ler esta pasta. O WrapAdv não tenta contornar isso: escolha outra pasta ou ajuste as permissões por conta própria.';
@@ -145,6 +146,12 @@ Esta conversa é uma demonstração, sem cliente real. A pasta atual é uma past
 - Comandos de terminal, internet e conectores também estão bloqueados.
 - Outras pastas da mesma raiz só podem ser lidas com a autorização do usuário.
 - Avise o usuário se ele pedir algo que dependa de gravar arquivos.
+- A pasta pode não ter a estrutura de um caso: para buscar dados, procure com Glob, Grep e Read em tudo que houver nela.
+- Sem comandos, formatos como .docx e .xlsx podem não abrir. Diga qual arquivo ficou sem leitura e pergunte o dado.
+- Os exemplos mostrados na tela do app (Maria Exemplo, Empresa Modelo, prazos e arquivos de exemplo) são fictícios e não são fonte.
+- A peça completa sai só na conversa. Este modo não gera .docx nem usa papel timbrado: avise se pedirem, e siga as regras abaixo mesmo assim.
+
+${POLITICA_REDACAO}
 `;
 
 module.exports = { varrerDemo, indiceDemo, chaveDoNome, idDoCaso, resumoFicticio, arquivosFicticios, CONTEXTO_DEMO };

@@ -3,6 +3,7 @@
 // de settings, pelos hooks (bin/hooks/*) e pelo servidor dos cartões. Funções puras:
 // a plataforma ('posix' | 'win32') e o realpath são injetáveis para teste.
 const path = require('node:path');
+const { acharMarcadores } = require('../escritorio/redacao');
 
 const DIRS_IMUTAVEIS = ['documentos', 'provas', 'decisoes'];
 const ESCRITA_PERMITIDA_DIRS = ['pecas', 'audiencias', 'autos-md'];
@@ -287,6 +288,26 @@ function classificar(ctx, toolName, input, { cwd } = {}) {
   return restringirDemo(ctx, String(toolName || ''), input && typeof input === 'object' ? input : {}, cwd, normal);
 }
 
+/** Texto que a ferramenta de escrita vai gravar (no Edit, só o trecho novo: corrigir uma lacuna antiga passa). */
+function textoGravado(ti) {
+  const edicoes = Array.isArray(ti.edits) ? ti.edits.map((e) => e && e.new_string) : [];
+  return [ti.content, ti.new_string, ti.new_source, ...edicoes].filter((x) => typeof x === 'string').join('\n');
+}
+
+/** Peça em pecas/ do caso aberto com marcador de lacuna: negada, para o Claude voltar a buscar e perguntar. */
+function lacunaEmPeca(ctx, nome, ti, cwd) {
+  const cands = candidatosDeCaminho(nome, ti, cwd || ctx.casoDir);
+  const casoDir = normalizar(ctx, ctx.casoDir, '/');
+  const emPecas = cands.some((c) => {
+    const [primeiro] = segmentos(ctx, normalizar(ctx, c, cwd || ctx.casoDir), casoDir);
+    return primeiro && ehNome(ctx, primeiro, 'pecas');
+  });
+  if (!emPecas) return null;
+  const achados = acharMarcadores(textoGravado(ti));
+  if (!achados.length) return null;
+  return resultado('negar', 'peca-com-lacuna', `A peça tem marcadores de lacuna (${achados.slice(0, 5).join('; ')}). Não grave: busque o dado nas fontes do caso e, se faltar dado ou decisão, pare e pergunte ao advogado antes de redigir.`, { escrita: true });
+}
+
 function classificarNormal(ctx, toolName, input, { cwd } = {}) {
   const nome = String(toolName || '');
   const ti = input && typeof input === 'object' ? input : {};
@@ -304,6 +325,10 @@ function classificarNormal(ctx, toolName, input, { cwd } = {}) {
     for (const c of cands) {
       const r = classificarCaminho(ctx, normalizar(ctx, c, cwd || ctx.casoDir), escrita);
       if (!pior || PRIORIDADE[r.acao] > PRIORIDADE[pior.acao]) pior = r;
+    }
+    if (pior && pior.tipo === 'editar-peca') {
+      const lacuna = lacunaEmPeca(ctx, nome, ti, cwd);
+      if (lacuna) return lacuna;
     }
     return { ...(pior || resultado('neutro', 'proprio', 'Sem caminho.')), escrita };
   }
@@ -329,7 +354,7 @@ function decisaoParaHook(cls) {
   const mapa = { negar: 'deny', perguntar: 'ask', permitir: 'allow' };
   const decisao = mapa[cls.acao];
   if (!decisao) return null;
-  const rotulo = { 'outro-caso': 'outro caso', honorarios: 'honorários', incluido: 'caso incluído nesta conversa' }[cls.tipo] || cls.tipo;
+  const rotulo = { 'outro-caso': 'outro caso', honorarios: 'honorários', incluido: 'caso incluído nesta conversa', 'peca-com-lacuna': 'peça com lacuna' }[cls.tipo] || cls.tipo;
   const nomeCaso = cls.caso && cls.caso.titulo ? `: ${cls.caso.titulo}` : '';
   return { permissionDecision: decisao, permissionDecisionReason: `WrapAdv (${rotulo}${nomeCaso}) — ${cls.motivo}` };
 }

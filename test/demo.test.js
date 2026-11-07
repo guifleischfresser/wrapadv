@@ -447,8 +447,10 @@ test('o servidor do demo só escuta em 127.0.0.1 e o módulo da varredura não u
   const s = await subir(t, { comRaiz: false });
   assert.equal(s.app.server.address().address, '127.0.0.1');
   const fonte = fs.readFileSync(path.join(__dirname, '..', 'src', 'escritorio', 'demo-varredura.js'), 'utf8');
-  assert.deepEqual([...fonte.matchAll(/require\('([^']+)'\)/g)].map((m) => m[1]).sort(), ['./areas', './nuvem', 'node:crypto', 'node:fs', 'node:path']);
+  assert.deepEqual([...fonte.matchAll(/require\('([^']+)'\)/g)].map((m) => m[1]).sort(), ['./areas', './nuvem', './redacao', 'node:crypto', 'node:fs', 'node:path']);
   assert.ok(!/fetch\(|https?:\/\//.test(fonte));
+  // A política de redação é só texto e regex: não importa nada.
+  assert.ok(!/require\(/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'escritorio', 'redacao.js'), 'utf8')));
 });
 
 test('o código do app não fala com a rede além do próprio 127.0.0.1', () => {

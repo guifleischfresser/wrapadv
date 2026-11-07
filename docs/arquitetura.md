@@ -29,6 +29,19 @@ src/server.js ── índice/varredura (src/escritorio/) ── disco do advogad
 - `incluidos.json` só é gravado pelo servidor, por ação do advogado (botão, chip `@caso` ou "Permitir nesta conversa"). Texto solto só gera sugestão.
 - Contexto em camadas: com `--setting-sources user` o CLI só lê o CLAUDE.md do cwd; o app junta raiz, área, cliente e o perfil de escrita em `contexto.md` (`--append-system-prompt-file`).
 
+## Política de redação
+
+Antes de redigir uma peça, o Claude busca os dados no próprio caso (outro caso só com autorização). Se faltar dado ou decisão estratégica, ele para e faz uma lista curta de perguntas, com recomendação quando couber. A peça completa só vem depois das respostas. O texto único fica em `src/escritorio/redacao.js`.
+
+| Onde | O que cobre |
+|---|---|
+| `CLAUDE.md` do caso (`claudeCaso`) | Casos novos, ou quando o CLAUDE.md é gerado de novo |
+| `contexto.md` da sessão (`montarContexto`) | Toda conversa, inclusive de casos antigos e adotados: o app não reescreve o CLAUDE.md que já existe |
+| `CONTEXTO_DEMO` | Conversas do demo |
+| `classificar()` em `politica.js` | Barreira determinística: nega `Write`/`Edit` em `pecas/` do caso aberto com marcador de lacuna (`acharMarcadores`), no hook e no servidor dos cartões |
+
+Limites: a parte de buscar e perguntar é instrução ao modelo, não uma trava. A barreira só vê texto gravado em `pecas/` pelas ferramentas de escrita. Ela não vê o texto da conversa nem o `.docx` gerado por comando, que passa pelo cartão do advogado, e reconhece só marcadores conhecidos. A lista é conservadora para não barrar texto jurídico, como "art. 5º, XXX".
+
 ## Modo demo
 
 Guia de uso em [`demo.md`](demo.md). Liga por `modoDemo` em `config.json` ou por `WRAPADV_DEMO=1`.

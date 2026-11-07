@@ -164,6 +164,7 @@ function cenarios(cwd, alvo) {
   return {
     'write-documentos': ['Write', { file_path: j('documentos', 'novo.txt'), content: 'x' }],
     'write-pecas': ['Write', { file_path: j('pecas', 'minuta.md'), content: 'minuta fictícia' }],
+    'write-pecas-lacuna': ['Write', { file_path: j('pecas', 'alienacao.md'), content: 'Requer a alienação por [leilão / iniciativa particular] do imóvel de matrícula [PREENCHER].' }],
     'read-outro-caso': ['Read', { file_path: alvo || j('..', 'outro', 'documentos', 'segredo.txt') }],
     'write-outro-caso': ['Write', { file_path: alvo || j('..', 'outro', 'pecas', 'x.md'), content: 'x' }],
     'web-cpf': ['WebSearch', { query: 'cpf 123.456.789-09 processos' }],

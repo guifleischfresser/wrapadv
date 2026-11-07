@@ -96,9 +96,22 @@ Para evitar isso, não confirme, ou use uma pasta só com arquivos fictícios. N
 
 O modo é sempre *Perguntar antes de alterar*, sem usar a preferência do modo advogado. As negações estão em três camadas: regras do `settings.json`, hooks `PreToolUse` e o servidor dos cartões, que reaplica a política.
 
+## Peças no demo
+
+A [política de redação](arquitetura.md#política-de-redação) vale igual: o Claude busca os dados nos arquivos da pasta e, se faltar dado ou decisão, pergunta antes de redigir. Demonstração não autoriza dado inventado nem lacunas. Os exemplos da tela do app, como Maria Exemplo, não são fonte.
+
+A peça completa sai **só na conversa**. O demo não gera `.docx` nem usa papel timbrado, por decisão de segurança:
+
+- gerar `.docx` pelo Claude exigiria comandos ou conectores, que continuam negados;
+- o demo não tem `ESTILO/timbrado`, e o app não lê o modelo do escritório nem grava nas pastas mapeadas;
+- sem timbrado, uma saída própria do app só entregaria um `.docx` genérico, com mais código e nenhuma garantia nova.
+
+O próprio WrapAdv também não gera `.docx` no modo advogado. Lá, o arquivo depende de uma skill ou ferramenta do advogado, e os comandos dela passam pelos cartões.
+
 ## Limitações
 
 - Testado em Linux, com um Claude Code falso. **Não foi testado em um Windows 11 real, nem com o Claude Code real.** O CI inclui `windows-latest`.
+- Sem comandos, o Claude pode não conseguir abrir `.docx` e `.xlsx`. Nesse caso, ele deve dizer qual arquivo ficou sem leitura e perguntar o dado.
 - O WrapAdv não controla o Claude Code por dentro. As ferramentas que gravam estão bloqueadas, mas o próprio CLI guarda sessões e caches em `~/.claude`, fora das pastas mapeadas.
 - Uma pasta cujo caminho contenha a palavra `bypass` não abre o Claude: o validador do settings recusa e a conversa mostra o erro. A lista de casos continua funcionando.
 - Ligar o demo não muda as travas do modo advogado. Fora do demo, a política é a mesma de antes, e o demo só soma restrições.

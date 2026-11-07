@@ -7,7 +7,7 @@
 
   var SUGESTOES = [
     ['Resumir os autos', 'Resuma os autos deste caso em até dez linhas, com as datas principais e o estado atual do processo.'],
-    ['Minuta de contestação', 'Faça uma minuta de contestação para este caso, usando o DOSSIÊ e o meu estilo de escrita. Salve em pecas/.'],
+    ['Minuta de contestação', 'Prepare uma contestação para este caso. Primeiro busque os dados no DOSSIÊ, nos documentos, nos autos, nas planilhas e nas peças anteriores. Se faltar dado ou decisão, pare e me pergunte antes de redigir. Com tudo definido, use o meu estilo de escrita e salve a peça completa em pecas/.'],
     ['Calcular prazos', 'Calcule os prazos em aberto deste caso e liste o que vence primeiro.'],
   ];
   var SUGESTOES_DEMO = [

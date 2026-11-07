@@ -6,6 +6,7 @@
 // (sessoes/<casoId>/<tarefaId>/contexto.md) passado por `--append-system-prompt-file`.
 const fs = require('node:fs');
 const path = require('node:path');
+const { POLITICA_REDACAO } = require('./redacao');
 
 const IMPORT_ESTILO = /@ESTILO\/\S+/g;
 
@@ -23,10 +24,10 @@ function niveisAcima(raiz, casoDir) {
   return out;
 }
 
-/** @returns {string} texto do contexto ('' se não houver nada além do CLAUDE.md do caso) */
+/** @returns {string} texto do contexto; a política de redação entra sempre, mesmo em caso antigo ou adotado */
 function montarContexto({ raiz, casoDir }) {
-  if (!raiz) return '';
-  const blocos = [];
+  if (!raiz) return `${POLITICA_REDACAO}\n`;
+  const blocos = [POLITICA_REDACAO];
   for (const dir of niveisAcima(raiz, casoDir)) {
     const txt = ler(path.join(dir, 'CLAUDE.md'));
     if (txt && txt.trim()) {
@@ -36,7 +37,7 @@ function montarContexto({ raiz, casoDir }) {
   }
   const perfil = ler(path.join(raiz, 'ESTILO', 'perfil-de-escrita.md'));
   if (perfil && perfil.trim()) blocos.push(`# Perfil de escrita do advogado (ESTILO/perfil-de-escrita.md)\n\n${perfil.trim()}`);
-  return blocos.length ? `${blocos.join('\n\n---\n\n')}\n` : '';
+  return `${blocos.join('\n\n---\n\n')}\n`;
 }
 
 module.exports = { montarContexto, niveisAcima };
