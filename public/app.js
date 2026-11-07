@@ -14,10 +14,16 @@
     return Promise.all([WA.get('/api/status?cli=0'), WA.get('/api/indice')]).then(function (r) {
       WA.estado.status = r[0];
       WA.estado.indice = r[1];
+      document.body.classList.toggle('modo-demo', demoLigado());
       desenharArvore();
       return WA.estado;
     });
   };
+
+  function demoLigado() {
+    var st = WA.estado.status;
+    return Boolean(st && st.demo && st.demo.ativo);
+  }
 
   WA.casoPorId = function (id) { return (WA.estado.indice.casos || []).filter(function (c) { return c.id === id; })[0] || null; };
   WA.clientePorId = function (id) { return (WA.estado.indice.clientes || []).filter(function (c) { return c.id === id; })[0] || null; };
@@ -38,6 +44,7 @@
     if (!seg.length) return { tela: T.raiz, args: [], chave: '' };
     switch (seg[0]) {
       case 'boas-vindas': return { tela: T.boasVindas, args: [], chave: 'boas-vindas', semArvore: true };
+      case 'demo': return { tela: T.demo, args: [], chave: 'demo' };
       case 'a': return { tela: T.area, args: [seg[1]], chave: 'a/' + seg[1] };
       case 'c': return { tela: T.cliente, args: [seg[1]], chave: 'c/' + seg[1] };
       case 'k':
@@ -56,7 +63,10 @@
     var seg = rotaAtual();
     var r = resolver(seg);
     var st = WA.estado.status;
-    if (st && !(st.raiz.definida && st.raiz.existe) && r.chave !== 'boas-vindas') { WA.ir('#/boas-vindas'); return; }
+    if (demoLigado()) {
+      // No demo só existem a lista, os casos fictícios e as configurações; o resto é do escritório real.
+      if (r.chave !== 'demo' && r.chave !== 'config' && r.chave.indexOf('k/') !== 0) { WA.ir('#/demo'); return; }
+    } else if (st && !(st.raiz.definida && st.raiz.existe) && r.chave !== 'boas-vindas' && r.chave !== 'demo') { WA.ir('#/boas-vindas'); return; }
     document.body.classList.toggle('sem-arvore', Boolean(r.semArvore));
     document.body.classList.toggle('modo-conversa', Boolean(r.conversa));
     // Antes de escolher a raiz não há o que buscar nem criar: a barra do topo some.
@@ -123,6 +133,7 @@
   function desenharArvore() {
     var ind = WA.estado.indice;
     WA.limpar(arvoreEl);
+    if (demoLigado()) { desenharArvoreDemo(ind); return; }
     if (!ind || !WA.estado.status || !WA.estado.status.raiz.existe) return;
     arvoreEl.appendChild(el('div', { class: 'arvore-titulo', text: 'Escritório' }));
     var ul = el('ul', { class: 'arvore', role: 'tree', 'aria-label': 'Áreas, clientes e casos' });
@@ -150,6 +161,16 @@
       if (nc.length > 8) g.appendChild(el('div', { class: 'dica', text: '+ ' + (nc.length - 8) + ' pastas' }));
       arvoreEl.appendChild(g);
     }
+    var primeiro = arvoreEl.querySelector('[role=treeitem]');
+    if (primeiro) primeiro.tabIndex = 0;
+    marcarArvore();
+  }
+
+  function desenharArvoreDemo(ind) {
+    arvoreEl.appendChild(el('div', { class: 'arvore-titulo', text: 'Casos fictícios' }));
+    var ul = el('ul', { class: 'arvore', role: 'tree', 'aria-label': 'Casos fictícios' });
+    ind.casos.forEach(function (k) { ul.appendChild(itemArvore('k/' + k.id, '#/k/' + k.id, k.titulo, { nivel: 1, classe: 'caso-no' })); });
+    arvoreEl.appendChild(ul);
     var primeiro = arvoreEl.querySelector('[role=treeitem]');
     if (primeiro) primeiro.tabIndex = 0;
     marcarArvore();
@@ -275,7 +296,7 @@
       var p = el('div', 'principal');
       p.appendChild(el('strong', { text: c.titulo }));
       var sub = el('span');
-      sub.appendChild(document.createTextNode((cli ? cli.nomeExibicao : '') + ' · ' + WA.nomeDaArea(c.area) + (c.numeroCnj ? ' · ' : '')));
+      sub.appendChild(document.createTextNode((cli ? cli.nomeExibicao + ' · ' : '') + WA.nomeDaArea(c.area) + (c.numeroCnj ? ' · ' : '')));
       if (c.numeroCnj) sub.appendChild(el('span', { class: 'mono', text: c.numeroCnj }));
       p.appendChild(sub);
       b.appendChild(p);

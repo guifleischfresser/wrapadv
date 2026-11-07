@@ -10,6 +10,10 @@
     ['Minuta de contestação', 'Faça uma minuta de contestação para este caso, usando o DOSSIÊ e o meu estilo de escrita. Salve em pecas/.'],
     ['Calcular prazos', 'Calcule os prazos em aberto deste caso e liste o que vence primeiro.'],
   ];
+  var SUGESTOES_DEMO = [
+    ['Listar os arquivos', 'Liste os arquivos desta pasta, sem abrir nenhum deles.'],
+    ['O que dá para fazer?', 'Explique o que você consegue e o que não consegue fazer neste modo demo.'],
+  ];
 
   WA.conversa.tela = function (view, casoId, tarefaId) {
     return Promise.all([WA.get('/api/casos/' + encodeURIComponent(casoId)), WA.get('/api/conversas/' + encodeURIComponent(tarefaId))]).then(function (r) {
@@ -38,7 +42,7 @@
         }).catch(WA.erro).then(function () { btnTerminal.disabled = false; });
       });
       btnTerminal.prepend(WA.icone('terminal'));
-      l1.appendChild(btnTerminal);
+      if (!caso.demo) l1.appendChild(btnTerminal);
       cab.appendChild(l1);
 
       var l2 = el('div', 'conv-linha2');
@@ -62,6 +66,11 @@
         var fx = WA.faixa('amarelo', 'Cliente ainda não informado sobre o uso de IA neste caso.', 'Registre o consentimento antes de enviar documentos ao Claude.');
         fx.style.margin = '12px 0 0';
         cab.appendChild(fx);
+      }
+      if (caso.demo) {
+        var fxDemo = WA.faixa('azul', 'Demo: pasta real, somente leitura', 'O Claude pode ler esta pasta, e o que ele ler vai para a Anthropic. Gravar, rodar comandos, usar a internet e conectores estão bloqueados.');
+        fxDemo.style.margin = '12px 0 0';
+        cab.appendChild(fxDemo);
       }
       view.appendChild(cab);
 
@@ -89,7 +98,7 @@
       var vazio = el('div', 'conv-vazia');
       vazio.appendChild(WA.ilustracao('conversa-vazia', ''));
       vazio.appendChild(el('h2', { text: 'Por onde começamos?' }));
-      vazio.appendChild(el('p', { text: 'O Claude já está dentro do caso e lê o DOSSIÊ. Peça algo ou use uma sugestão.' }));
+      vazio.appendChild(el('p', { text: caso.demo ? 'O Claude está dentro desta pasta, só para leitura. Peça algo ou use uma sugestão.' : 'O Claude já está dentro do caso e lê o DOSSIÊ. Peça algo ou use uma sugestão.' }));
       var sug = el('div', 'sugestoes');
       vazio.appendChild(sug);
       area.appendChild(vazio);
@@ -120,7 +129,7 @@
       inn.appendChild(el('div', { class: 'compositor-dica', text: 'Enter envia · Shift+Enter quebra a linha · @ inclui outro caso' }));
       view.appendChild(comp);
 
-      SUGESTOES.forEach(function (s) {
+      (caso.demo ? SUGESTOES_DEMO : SUGESTOES).forEach(function (s) {
         sug.appendChild(WA.botao(s[0], '', function () { ta.value = s[1]; redimensionar(); ta.focus(); }));
       });
 

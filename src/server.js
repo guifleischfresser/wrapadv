@@ -15,7 +15,7 @@ const { RunManager } = require('./runner');
 const { resolveClaudeBin, which } = require('./which');
 const { verificarCli } = require('./cli-status');
 const { abrirTerminal: abrirTerminalReal } = require('./terminal');
-const { MODOS, listarModos, resolverModo, modoValido } = require('./permissoes/modos');
+const { MODOS, MODO_PADRAO_DE_FABRICA, listarModos, resolverModo, modoValido } = require('./permissoes/modos');
 const { AREAS, areaPorId } = require('./escritorio/areas');
 const { validarCnj } = require('./escritorio/cnj');
 const { detectarNuvem } = require('./escritorio/nuvem');
@@ -25,6 +25,7 @@ const { adotarNoLugar } = require('./escritorio/adotar');
 const { escreverEntreMarcas, claudeCaso } = require('./escritorio/claudemd');
 const { varrer, tambemEm, textoTambemEm, arvore } = require('./escritorio/varredura');
 const { sugerirInclusao } = require('./escritorio/mencoes');
+const { varrerDemo, indiceDemo, resumoFicticio, arquivosFicticios } = require('./escritorio/demo-varredura');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const MAX_BODY = 5 * 1024 * 1024;
@@ -129,9 +130,12 @@ function createApp({
   let cliCache = null;
 
   const vazio = () => ({ versao: 1, raiz: null, geradoEm: null, nuvem: detectarNuvem(''), areas: AREAS.map((a) => ({ ...a, clientes: 0, casos: 0 })), clientes: [], casos: [], naoCatalogadas: [] });
+  const demoForcado = () => env.WRAPADV_DEMO === '1';
+  const demoAtivo = () => demoForcado() || store.getConfig().modoDemo === true;
   function reindexar() {
     const cfg = store.getConfig();
-    indice = cfg.raiz && ehDir(cfg.raiz) ? varrer(cfg.raiz, { adotados: cfg.adotados, ignorados: cfg.ignorados }) : vazio();
+    if (demoAtivo()) indice = indiceDemo(cfg.demoRaiz);
+    else indice = cfg.raiz && ehDir(cfg.raiz) ? varrer(cfg.raiz, { adotados: cfg.adotados, ignorados: cfg.ignorados }) : vazio();
     store.setIndice(indice);
     return indice;
   }
@@ -175,6 +179,10 @@ function createApp({
 
   // ---------- helpers de domínio ----------
   const raizAtual = () => store.getConfig().raiz;
+  /** Rotas que gravam nas pastas do usuário: no demo, nenhuma delas roda. */
+  function exigirModoAdvogado() {
+    if (demoAtivo()) throw Object.assign(new HttpError(409, 'Indisponível no modo demo: as pastas são somente leitura.'), { codigo: 'modo-demo' });
+  }
   function exigirRaiz() {
     const r = raizAtual();
     if (!r || !ehDir(r)) throw new HttpError(400, 'Escolha a pasta do escritório primeiro.');
@@ -197,7 +205,7 @@ function createApp({
     const cfg = store.getConfig();
     const cliente = clienteDe(caso.clienteId);
     const area = areaPorId(caso.area);
-    const modo = resolverModo({ caso: { claude: { modo: caso.claudeModo } }, config: cfg });
+    const modo = caso.demo ? MODO_PADRAO_DE_FABRICA : resolverModo({ caso: { claude: { modo: caso.claudeModo } }, config: cfg });
     return {
       ...caso,
       cliente: cliente ? { id: cliente.id, nome: cliente.nomeExibicao, tipo: cliente.tipo } : null,
@@ -223,6 +231,23 @@ function createApp({
     return { id: t.id, casoId: t.casoId, titulo: t.titulo, atualizadoEm: t.atualizadoEm, running: runs.isRunning(t.id), temSessao: Boolean(t.sessaoIniciada) };
   }
 
+  function demoView() {
+    const cfg = store.getConfig();
+    const ind = getIndice();
+    const v = { ativo: demoAtivo(), forcadoPorAmbiente: demoForcado(), preferencia: cfg.modoDemo === true, raiz: cfg.demoRaiz };
+    return v.ativo ? { ...v, ...ind.demo, casos: ind.casos.length, nuvem: ind.nuvem } : v;
+  }
+
+  /** Liga ou desliga: conversas em andamento são encerradas para nenhuma rodar sob as regras do outro modo. */
+  function trocarModoDemo(ligar) {
+    if (!ligar && demoForcado()) throw new HttpError(409, 'O demo está forçado por WRAPADV_DEMO=1. Feche o app, tire a variável e abra de novo.');
+    if (store.getConfig().modoDemo !== ligar) store.updateConfig({ modoDemo: ligar });
+    runs.stopAll();
+    store.log(ligar ? 'demo_ligado' : 'demo_desligado');
+    reindexar();
+    runs.emitGlobal({ type: 'state' });
+  }
+
   async function statusView(consultarCli) {
     const cfg = store.getConfig();
     const bin = resolveClaudeBin({ configured: cfg.claudeBin, env });
@@ -236,7 +261,7 @@ function createApp({
       app: { nome: 'WrapAdv', versao: VERSAO_APP, plataforma },
       cli: { ...cli, caminho: bin ? bin.file : null },
       raiz: { definida: Boolean(cfg.raiz), caminho: cfg.raiz, sugerida: path.join(os.homedir(), 'WrapAdv'), existe: Boolean(cfg.raiz && ehDir(cfg.raiz)), nuvem: detectarNuvem(cfg.raiz || '') },
-      modoPadrao, modos: listarModos(),
+      modoPadrao, modos: listarModos(), demo: demoView(),
       avisoTreinamento: { ...AVISO_TREINAMENTO, visto: cfg.avisoTreinamentoVisto },
       mod: { detectado: fs.existsSync(path.join(os.homedir(), '.claude', 'advogado', 'config.json')), escritorio: escritorioDoMod() },
     };
@@ -251,6 +276,7 @@ function createApp({
 
   /** Arquivos de cada subpasta do caso (só nomes, tamanhos e datas; nunca caminhos). */
   function arquivosDoCaso(caso) {
+    if (caso.demo) return arquivosFicticios();
     return SUBPASTAS_CASO.map((nome) => {
       let itens = [];
       try {
@@ -286,6 +312,8 @@ function createApp({
     return resolvido;
   }
 
+  const STATUS_DO_ERRO_DEMO = { permissao: 403, 'nao-encontrada': 404 };
+
   // [método, regex, handler(req, res, params, url)]
   const routes = [
     ['GET', /^\/api\/status$/, async (req, res, _p, url) => sendJson(res, 200, await statusView(url.searchParams.get('cli') !== '0'))],
@@ -310,7 +338,31 @@ function createApp({
       sendJson(res, 200, { modoPadrao: cfg.modoPadrao, modoPadraoEfetivo: resolverModo({ config: cfg }), claudeBin: cfg.claudeBin });
     }],
 
+    // Modo demo: o cliente manda só a preferência e o caminho que o usuário escolheu.
+    ['GET', /^\/api\/demo$/, (req, res) => sendJson(res, 200, demoView())],
+    ['PUT', /^\/api\/demo$/, async (req, res) => {
+      const body = await readBody(req);
+      if (typeof body.ativo !== 'boolean') throw new HttpError(400, 'Informe ativo: true ou false.');
+      trocarModoDemo(body.ativo);
+      sendJson(res, 200, demoView());
+    }],
+    ['POST', /^\/api\/demo\/raiz$/, async (req, res) => {
+      if (!demoAtivo()) throw new HttpError(409, 'Ligue o modo demo antes de escolher a pasta.');
+      const body = await readBody(req);
+      const caminho = caminhoEscolhido(body);
+      if (path.parse(caminho).root === caminho) throw new HttpError(400, 'Escolha uma pasta, não a raiz do disco.');
+      const { erro } = varrerDemo(caminho);
+      if (erro) throw Object.assign(new HttpError(STATUS_DO_ERRO_DEMO[erro.codigo] || 400, erro.mensagem), { codigo: erro.codigo });
+      runs.stopAll();
+      store.updateConfig({ demoRaiz: caminho });
+      store.log('demo_raiz_definida');
+      reindexar();
+      runs.emitGlobal({ type: 'state' });
+      sendJson(res, 200, demoView());
+    }],
+
     ['POST', /^\/api\/raiz$/, async (req, res) => {
+      exigirModoAdvogado();
       const body = await readBody(req);
       const caminho = caminhoEscolhido(body);
       const acao = body.acao;
@@ -335,6 +387,7 @@ function createApp({
       sendJson(res, 200, { raiz: caminho, acao, nuvem: detectarNuvem(caminho), avisoCaminho: avisoCaminhoLongo(caminho), casos: getIndice().casos.length });
     }],
     ['POST', /^\/api\/raiz\/preparar$/, (req, res) => {
+      exigirModoAdvogado();
       prepararRaiz(exigirRaiz());
       reindexar();
       sendJson(res, 200, { ok: true });
@@ -364,11 +417,13 @@ function createApp({
     ['GET', /^\/api\/casos\/([\w-]+)\/arquivos$/, (req, res, [id]) => sendJson(res, 200, arquivosDoCaso(requireCaso(id)))],
     ['GET', /^\/api\/casos\/([\w-]+)\/resumo$/, (req, res, [id]) => {
       const caso = requireCaso(id);
+      if (caso.demo) return sendJson(res, 200, resumoFicticio(caso));
       let dossie = '';
       try { dossie = fs.readFileSync(path.join(caso.caminho, 'DOSSIE.md'), 'utf8').slice(0, 8000); } catch { /* sem dossiê */ }
-      sendJson(res, 200, { dossie, prazos: prazosDoCaso(caso) });
+      return sendJson(res, 200, { dossie, prazos: prazosDoCaso(caso) });
     }],
     ['PUT', /^\/api\/casos\/([\w-]+)\/modo$/, async (req, res, [id]) => {
+      exigirModoAdvogado();
       const caso = requireCaso(id);
       const body = await readBody(req);
       if (body.modo !== null && !modoValido(body.modo)) throw new HttpError(400, 'Modo de permissão inválido');
@@ -381,6 +436,7 @@ function createApp({
     }],
     ['POST', /^\/api\/casos\/([\w-]+)\/claude-md$/, (req, res, [id]) => {
       // Ação explícita: gera o CLAUDE.md (entre marcas) de um caso adotado. O adotar não faz isso.
+      exigirModoAdvogado();
       const caso = requireCaso(id);
       const dados = readJson(path.join(caso.caminho, 'caso.json'), null);
       if (!dados) throw new HttpError(409, 'caso.json não encontrado');
@@ -393,6 +449,7 @@ function createApp({
     ['GET', /^\/api\/nuvem$/, (req, res, _p, url) => sendJson(res, 200, detectarNuvem(url.searchParams.get('caminho') || ''))],
 
     ['POST', /^\/api\/clientes$/, async (req, res) => {
+      exigirModoAdvogado();
       const raiz = exigirRaiz();
       const body = await readBody(req);
       try {
@@ -403,6 +460,7 @@ function createApp({
       } catch (err) { throw erroDeDominio(err); }
     }],
     ['POST', /^\/api\/casos$/, async (req, res) => {
+      exigirModoAdvogado();
       const raiz = exigirRaiz();
       const body = await readBody(req);
       try {
@@ -415,6 +473,7 @@ function createApp({
 
     ['GET', /^\/api\/catalogar\/candidatos$/, (req, res) => sendJson(res, 200, getIndice().naoCatalogadas)],
     ['POST', /^\/api\/catalogar\/adotar$/, async (req, res) => {
+      exigirModoAdvogado();
       const body = await readBody(req);
       const casoDir = caminhoEscolhido({ caminho: body.caminho });
       const clienteDir = body.clienteDir ? caminhoEscolhido({ caminho: body.clienteDir }) : undefined;
@@ -432,6 +491,7 @@ function createApp({
       } catch (err) { throw erroDeDominio(err); }
     }],
     ['POST', /^\/api\/catalogar\/ignorar$/, async (req, res) => {
+      exigirModoAdvogado();
       const body = await readBody(req);
       const p = caminhoEscolhido({ caminho: body.caminho });
       store.updateConfig({ ignorados: [...new Set([...store.getConfig().ignorados, p])] });
@@ -445,8 +505,10 @@ function createApp({
       sendJson(res, 200, store.listTarefas(id).map(tarefaView));
     }],
     ['POST', /^\/api\/casos\/([\w-]+)\/conversas$/, async (req, res, [id]) => {
-      requireCaso(id);
+      const caso = requireCaso(id);
       const body = await readBody(req);
+      // No demo o padrão é "só UI": o Claude só abre com a confirmação explícita, feita na tela do caso.
+      if (caso.demo && body.confirmarClaudeDemo !== true) throw Object.assign(new HttpError(409, 'Confirme antes de abrir o Claude nesta pasta.'), { codigo: 'confirmar-claude-demo' });
       const t = store.createTarefa(id, body.titulo);
       runs.emitGlobal({ type: 'state' });
       sendJson(res, 200, tarefaView(t));

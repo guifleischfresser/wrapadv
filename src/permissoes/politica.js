@@ -251,10 +251,43 @@ function classificarCaminho(ctx, abs, escrita) {
 const PRIORIDADE = { negar: 3, perguntar: 2, neutro: 1, permitir: 0 };
 
 /**
+ * Modo demo: só aperta a política. Lê a resposta normal e devolve algo igual ou mais restritivo;
+ * nunca transforma "negar" ou "perguntar" em permissão. Fora do demo esta função não roda.
+ */
+function restringirDemo(ctx, nome, ti, cwd, normal) {
+  const P = modulo(ctx.plataforma || process.platform);
+  if (normal.acao === 'negar') return normal;
+  if (FERRAMENTAS_ESCRITA.includes(nome)) return resultado('negar', 'demo-escrita', 'No modo demo as pastas são somente leitura.');
+  if (nome === 'Bash' || nome === 'PowerShell') return resultado('negar', 'demo-comando', 'No modo demo não há comandos: eles poderiam alterar as pastas.');
+  if (nome === 'WebFetch' || nome === 'WebSearch' || nome.startsWith('mcp__')) {
+    return resultado('negar', 'demo-rede', 'No modo demo nada sai para a internet nem para conectores.');
+  }
+  if (!FERRAMENTAS_LEITURA.includes(nome)) {
+    if (nome === 'AskUserQuestion') return normal;
+    return resultado('negar', 'demo-ferramenta', 'Ferramenta indisponível no modo demo.');
+  }
+  // Leitura: fora da raiz nega; na própria raiz (listaria as outras pastas) pede cartão.
+  const raiz = normalizar(ctx, ctx.raiz, '/');
+  const base = cwd || ctx.casoDir;
+  for (const c of candidatosDeCaminho(nome, ti, base)) {
+    const abs = normalizar(ctx, c, base);
+    if (!dentro(ctx, abs, raiz)) return resultado('negar', 'demo-fora', 'No modo demo o Claude só lê as pastas da raiz escolhida.', { caminho: abs });
+    if (P.relative(raiz, abs) === '') return resultado('perguntar', 'outro-caso', 'A raiz lista as outras pastas do demo.', { caminho: abs, nestaConversa: false });
+  }
+  return normal;
+}
+
+/**
  * Classifica uma chamada de ferramenta.
  * @returns {{acao: 'negar'|'perguntar'|'permitir'|'neutro', tipo: string, motivo: string, [k: string]: any}}
  */
 function classificar(ctx, toolName, input, { cwd } = {}) {
+  const normal = classificarNormal(ctx, toolName, input, { cwd });
+  if (!ctx.demo) return normal;
+  return restringirDemo(ctx, String(toolName || ''), input && typeof input === 'object' ? input : {}, cwd, normal);
+}
+
+function classificarNormal(ctx, toolName, input, { cwd } = {}) {
   const nome = String(toolName || '');
   const ti = input && typeof input === 'object' ? input : {};
   if (nome.startsWith(PREFIXO_MCP_APP)) {
@@ -320,6 +353,7 @@ function contextoDeEnv(env, fsLike, plataforma = process.platform) {
   }));
   return {
     plataforma,
+    demo: env.WRAPADV_DEMO === '1',
     raiz: env.WRAPADV_RAIZ || null,
     casoDir: env.WRAPADV_CASO || null,
     fichaDir: env.WRAPADV_FICHA || null,

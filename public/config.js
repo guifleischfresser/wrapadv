@@ -49,6 +49,10 @@
     topo.appendChild(el('h1', { text: 'Vamos montar o seu escritório.' }));
     topo.appendChild(el('p', { text: 'Em três passos: conferir o Claude Code, escolher a pasta dos seus casos e ler dois avisos importantes.' }));
     bv.appendChild(topo);
+    var soTestar = WA.faixa('azul', 'Só quer testar, sem ser advogado?', 'O modo demo mostra as subpastas de uma pasta sua como casos fictícios, sem alterar nada nela.');
+    soTestar.classList.add('entra');
+    soTestar.querySelector('.faixa-corpo').appendChild(WA.link('#/demo', 'Ir para o modo demo'));
+    bv.appendChild(soTestar);
 
     // 1. Claude Code
     var sec1 = el('section', 'entra');
@@ -207,6 +211,23 @@
       var secoes = [];
       function add(s, titulo) { secoes.push([s.id, titulo]); corpo.appendChild(s); }
 
+      // Modo demo
+      var demo = st.demo;
+      var sD = secao('demo', 'Modo demo', 'Para testar sem ser advogado: as subpastas de uma pasta sua viram casos fictícios, e o WrapAdv nunca grava nelas. A preferência fica em config.json, no seu computador.');
+      sD.appendChild(linha('Situação', demo.ativo ? 'Ligado' : 'Desligado', false));
+      sD.appendChild(linha('Pasta raiz do demo', demo.raiz || 'Não definida', true));
+      if (demo.forcadoPorAmbiente) sD.appendChild(WA.faixa('info', 'Forçado por WRAPADV_DEMO=1', 'Para desligar, feche o app, tire a variável de ambiente e abra de novo.'));
+      var acD = el('div', 'cabeca-acoes');
+      acD.style.marginTop = '14px';
+      if (!demo.forcadoPorAmbiente) {
+        acD.appendChild(WA.botao(demo.ativo ? 'Desligar o modo demo' : 'Ligar o modo demo', demo.ativo ? '' : 'btn-primario', function () {
+          WA.put('/api/demo', { ativo: !demo.ativo }).then(function () { return WA.recarregar(); }).then(function () { WA.ir(demo.ativo ? '#/' : '#/demo'); }).catch(WA.erro);
+        }));
+      }
+      if (demo.ativo) acD.appendChild(WA.link('#/demo', 'Escolher a pasta raiz', 'btn'));
+      sD.appendChild(acD);
+      add(sD, 'Modo demo');
+
       // Estilo de escrita
       var s1 = secao('estilo', 'Estilo de escrita', 'O Claude aprende o seu jeito de redigir a partir das suas peças e modelos.');
       s1.appendChild(el('div', { class: 'placeholder', text: 'Chega na Fase 2: você poderá subir seus modelos e gerar o perfil de escrita.' }));
@@ -227,7 +248,7 @@
         l.appendChild(v);
         s2.appendChild(l);
       });
-      add(s2, 'Áreas');
+      if (!demo.ativo) add(s2, 'Áreas');
 
       // Pasta raiz
       var s3 = secao('raiz', 'Pasta raiz', 'A pasta que contém as áreas, os clientes e os casos.');
@@ -240,7 +261,7 @@
       ac3.appendChild(WA.link('#/catalogar', 'Catalogar pastas', 'btn'));
       ac3.appendChild(WA.botao('Reler as pastas', '', function () { WA.post('/api/indice/atualizar').then(function () { return WA.recarregar(); }).then(function () { WA.toast('Pastas lidas de novo.'); }).catch(WA.erro); }));
       s3.appendChild(ac3);
-      add(s3, 'Pasta raiz');
+      if (!demo.ativo) add(s3, 'Pasta raiz');
 
       // Claude Code
       var s4 = secao('claude', 'Claude Code', 'É o programa que o WrapAdv usa para conversar com o Claude dentro de cada caso.');
@@ -257,6 +278,7 @@
       rowBin.appendChild(campoBin);
       rowBin.appendChild(salvarBin);
       s4.appendChild(rowBin);
+      if (demo.ativo) s4.appendChild(WA.faixa('info', 'Modo fixo no demo', 'Enquanto o demo está ligado, as conversas usam sempre "Perguntar antes de alterar", com gravação bloqueada. A escolha abaixo vale para o modo advogado.'));
       s4.appendChild(el('h3', { text: 'Modo padrão' }));
       s4.lastChild.style.cssText = 'font-size:15px;margin-top:22px';
       s4.appendChild(el('p', { text: 'Como o Claude pede permissão quando você não escolheu um modo para o caso. Cada caso pode ter o seu.' }));

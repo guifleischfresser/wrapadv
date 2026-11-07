@@ -11,9 +11,10 @@ process.stdin.on('end', () => {
   let nome = '';
   try { nome = String(JSON.parse(entrada).tool_name || ''); } catch { /* ask abaixo */ }
   const negar = nome.startsWith(PREFIXO_MCP_APP) && classificar({}, nome, {}).acao === 'negar';
-  const saida = negar
+  let saida = negar
     ? { permissionDecision: 'deny', permissionDecisionReason: 'WrapAdv: o servidor de aprovação do app não pode ser usado pelo Claude.' }
     : { permissionDecision: 'ask', permissionDecisionReason: 'WrapAdv: conector externo — dados deste caso podem sair do seu computador.' };
+  if (!negar && process.env.WRAPADV_DEMO === '1') saida = { permissionDecision: 'deny', permissionDecisionReason: 'WrapAdv: no modo demo nada sai para conectores.' };
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...saida } }));
   process.exit(0);
 });

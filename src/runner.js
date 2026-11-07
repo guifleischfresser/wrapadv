@@ -14,13 +14,14 @@ const { resolveClaudeBin } = require('./which');
 const { spawnClaude, killTree } = require('./proc');
 const { TITULO_PADRAO, writeJsonAtomic } = require('./store');
 const { verificarCli } = require('./cli-status');
-const { MODOS, resolverModo } = require('./permissoes/modos');
+const { MODOS, MODO_PADRAO_DE_FABRICA, resolverModo } = require('./permissoes/modos');
 const { gerarSettingsValidado } = require('./permissoes/settings');
 const { classificar } = require('./permissoes/politica');
 const { montarCartao } = require('./permissoes/cartoes');
 const { lerIncluidos, incluirCaso, removerCaso } = require('./escritorio/incluidos');
 const { resolverMencoes, anexoDoPrompt } = require('./escritorio/mencoes');
 const { montarContexto } = require('./escritorio/contexto');
+const { CONTEXTO_DEMO } = require('./escritorio/demo-varredura');
 
 const MCP_SCRIPT = path.join(__dirname, '..', 'bin', 'permission-mcp.js');
 const STDERR_TAIL = 4000;
@@ -177,6 +178,8 @@ class RunManager {
   }
 
   _modoDoCaso(caso) {
+    // No demo o modo é fixo: a preferência do modo advogado não vale aqui.
+    if (caso.demo) return MODO_PADRAO_DE_FABRICA;
     const casoJson = { claude: { modo: caso.claudeModo || null } };
     return resolverModo({ caso: casoJson, config: this.store.getConfig() });
   }
@@ -215,7 +218,7 @@ class RunManager {
   _ctxPolitica(tarefa, caso, indice) {
     const raiz = indice.raiz || path.dirname(caso.caminho);
     return {
-      plataforma: this.plataforma,
+      plataforma: this.plataforma, demo: Boolean(caso.demo),
       raiz, casoDir: caso.caminho, fichaDir: caso.fichaDir || null, estiloDir: path.join(raiz, 'ESTILO'),
       dataDir: this.store.dataDir, home: os.homedir(), casos: indice.casos,
       incluidos: lerIncluidos(this.incluidosFile(tarefa)).map((c) => c.caminho),
@@ -240,15 +243,17 @@ class RunManager {
     const dir = this.store.sessaoDir(tarefa.casoId, tarefa.id);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const raiz = indice.raiz || path.dirname(caso.caminho);
-    const estiloDir = path.join(raiz, 'ESTILO');
+    const demo = Boolean(caso.demo);
+    // No demo as pastas não têm ESTILO/ nem ficha: nada além do caminho do caso é consultado.
+    const estiloDir = demo ? null : path.join(raiz, 'ESTILO');
     const incluidosPath = this.incluidosFile(tarefa);
     if (!fs.existsSync(incluidosPath)) writeJsonAtomic(incluidosPath, { casos: [] });
     const settings = gerarSettingsValidado({
-      modo, raiz, casoDir: caso.caminho, fichaDir: caso.fichaDir || null, estiloDir: fs.existsSync(estiloDir) ? estiloDir : null,
+      modo, raiz, casoDir: caso.caminho, fichaDir: caso.fichaDir || null, estiloDir: estiloDir && fs.existsSync(estiloDir) ? estiloDir : null,
       casosAdotadosFora: indice.casos.filter((c) => c.foraDaRaiz).map((c) => c.caminho),
       indicePath: this.store.indiceFile, incluidosPath, dataDir: this.store.dataDir,
       url: this.getBaseUrl(), token: run ? run.token : '', runId: run ? run.id : '', plataforma: this.plataforma,
-      comSinal: !terminal, realpath: (p) => fs.realpathSync(p),
+      comSinal: !terminal, realpath: (p) => fs.realpathSync(p), demo,
     });
     const settingsPath = path.join(dir, terminal ? 'settings-terminal.json' : 'settings.json');
     writeJsonAtomic(settingsPath, settings);
@@ -266,7 +271,7 @@ class RunManager {
     }
     const addDirs = [caso.fichaDir, estiloDir].filter((d) => d && fs.existsSync(d));
     // Contexto em camadas: o CLI não carrega os CLAUDE.md das pastas-mãe com --setting-sources user.
-    const contexto = montarContexto({ raiz, casoDir: caso.caminho });
+    const contexto = demo ? CONTEXTO_DEMO : montarContexto({ raiz, casoDir: caso.caminho });
     let contextoPath = null;
     if (contexto) {
       contextoPath = path.join(dir, 'contexto.md');
@@ -278,6 +283,8 @@ class RunManager {
   /** Dados para "Abrir no terminal": mesmo settings (sem o hook de sinal, que não tem quem escute), setting-sources e modo. */
   prepararTerminal(tarefaId) {
     const { tarefa, caso, indice } = this._tarefaECaso(tarefaId);
+    // No terminal não há cartões nem sinal de carga: o demo só abre o Claude pelo chat do app.
+    if (caso.demo) throw httpError(409, 'No modo demo o Claude só abre pelo chat do WrapAdv.');
     const bin = this._resolverBin();
     if (!bin) throw httpError(400, 'Claude Code CLI não encontrado.');
     const modo = this._modoDoCaso(caso);
@@ -361,6 +368,7 @@ class RunManager {
       return { started: false };
     }
     const env = { ...this.env, DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1' };
+    if (caso.demo) env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1';
     if (!env.MCP_TOOL_TIMEOUT) env.MCP_TOOL_TIMEOUT = String(24 * 60 * 60 * 1000);
 
     this._append(tarefaId, { kind: 'run_start', runId: run.id, resume: tarefa.sessaoIniciada, mode: modo, modeLabel: MODOS[modo].rotulo });

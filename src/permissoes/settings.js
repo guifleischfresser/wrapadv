@@ -12,9 +12,12 @@ const HOOK_GUARDA_MCP = path.join(BIN_DIR, 'hooks', 'guarda-mcp.js');
 const HOOK_SINAL = path.join(BIN_DIR, 'hooks', 'sinal-carga.js');
 const MATCHER_CAMINHOS = 'Read|Glob|Grep|Edit|Write|MultiEdit|NotebookEdit|LS';
 const MATCHER_MCP = 'mcp__.*';
+const MATCHER_DEMO = 'Bash|PowerShell|WebFetch|WebSearch';
 const CHAVES_TOPO = ['cleanupPeriodDays', 'permissions', 'hooks', 'env'];
 const RE_REGRA = /^[A-Za-z_*][A-Za-z0-9_*:.-]*(\([^\n]+\))?$/;
 const FERRAMENTAS_EDICAO = ['Edit', 'Write'];
+// Sem caminho na regra: vale em qualquer sistema, sem depender da forma //c/... do Windows.
+const NEGADAS_NO_DEMO = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash', 'PowerShell', 'WebFetch', 'WebSearch'];
 
 /**
  * Regra de caminho absoluto para o CLI: "//" + caminho (verificado no Linux: `///tmp/x/**`).
@@ -50,7 +53,7 @@ function comandoDeHook(script, { plataforma = process.platform, node = process.e
 function gerarSettings({
   modo, raiz, casoDir, fichaDir, estiloDir, casosAdotadosFora = [], indicePath, incluidosPath, dataDir,
   url, token, runId, plataforma = process.platform, node = process.execPath, comSinal = true,
-  scripts = {}, realpath,
+  scripts = {}, realpath, demo = false,
 }) {
   const def = definicaoDoModo(modo);
   const rule = (ferr, abs, sufixo = '/**') => `${ferr}(${caminhoDeRegra(abs, plataforma)}${sufixo})`;
@@ -105,6 +108,7 @@ function gerarSettings({
     for (const f of ['Read', ...FERRAMENTAS_EDICAO]) deny.push(rule(f, D));
   }
   deny.push('Read(~/.ssh/**)', 'Edit(~/.ssh/**)', 'Write(~/.ssh/**)');
+  if (demo) deny.push(...NEGADAS_NO_DEMO);
 
   const cmd = (script) => comandoDeHook(script, { plataforma, node });
   const hooks = {
@@ -113,7 +117,9 @@ function gerarSettings({
       { matcher: MATCHER_MCP, hooks: [{ type: 'command', command: cmd(scripts.guardaMcp || HOOK_GUARDA_MCP) }] },
     ],
   };
-  if (comSinal) hooks.SessionStart = [{ hooks: [{ type: 'command', command: cmd(scripts.sinal || HOOK_SINAL) }] }];
+  // No demo o mesmo guarda (que nega) também cobre comandos e rede, além do deny das regras.
+  if (demo) hooks.PreToolUse.push({ matcher: MATCHER_DEMO, hooks: [{ type: 'command', command: cmd(scripts.guardaCaso || HOOK_GUARDA_CASO) }] });
+  if (comSinal) hooks.SessionStart =[{ hooks: [{ type: 'command', command: cmd(scripts.sinal || HOOK_SINAL) }] }];
 
   const env = {
     WRAPADV_RAIZ: R,
@@ -127,6 +133,7 @@ function gerarSettings({
   };
   if (F) env.WRAPADV_FICHA = F;
   if (E) env.WRAPADV_ESTILO = E;
+  if (demo) env.WRAPADV_DEMO = '1';
 
   return { cleanupPeriodDays: 30, permissions: { allow, ask, deny }, hooks, env };
 }
@@ -211,6 +218,12 @@ function validarSettings(s, { exigirSinal = true } = {}) {
   } else {
     for (const [k, v] of Object.entries(s.env)) if (typeof v !== 'string') erros.push(`env.${k} deve ser texto`);
     for (const k of ['WRAPADV_RAIZ', 'WRAPADV_CASO', 'WRAPADV_INDICE', 'WRAPADV_INCLUIDOS']) if (!ehTexto(s.env[k])) erros.push(`env.${k} é obrigatório`);
+    if (s.env.WRAPADV_DEMO === '1') {
+      const deny = p && Array.isArray(p.deny) ? p.deny : [];
+      for (const f of NEGADAS_NO_DEMO) if (!deny.includes(f)) erros.push(`permissions.deny do demo sem ${f}`);
+      const pre = s.hooks && Array.isArray(s.hooks.PreToolUse) ? s.hooks.PreToolUse : [];
+      if (!pre.some((g) => g && g.matcher === MATCHER_DEMO)) erros.push('hooks.PreToolUse do demo sem o guarda de comandos e rede');
+    }
   }
 
   if (/bypass/i.test(JSON.stringify(s))) erros.push('settings não pode mencionar bypass');
@@ -226,6 +239,6 @@ function gerarSettingsValidado(opts) {
 }
 
 module.exports = {
-  MODOS, MATCHER_CAMINHOS, MATCHER_MCP, HOOK_GUARDA_CASO, HOOK_GUARDA_MCP, HOOK_SINAL,
+  MODOS, MATCHER_CAMINHOS, MATCHER_MCP, HOOK_GUARDA_CASO, HOOK_GUARDA_MCP, HOOK_SINAL, NEGADAS_NO_DEMO,
   caminhoDeRegra, comandoDeHook, gerarSettings, validarSettings, gerarSettingsValidado,
 };

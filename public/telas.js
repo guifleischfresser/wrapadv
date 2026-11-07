@@ -229,8 +229,13 @@
     WA.abrirBusca({ soCasos: true, apenas: apenas, titulo: 'Em qual caso de ' + c.nomeExibicao + '?', ajuda: 'A conversa com o Claude sempre acontece dentro de um caso.', aoEscolher: function (k) { novaConversa(k.id); } });
   }
 
-  function novaConversa(casoId) {
-    return WA.post('/api/casos/' + casoId + '/conversas', {}).then(function (t) { WA.ir('#/k/' + casoId + '/t/' + t.id); }).catch(WA.erro);
+  function novaConversa(casoId, corpo) {
+    return WA.post('/api/casos/' + casoId + '/conversas', corpo || {}).then(function (t) { WA.ir('#/k/' + casoId + '/t/' + t.id); }).catch(WA.erro);
+  }
+
+  function trabalharNoCaso(caso) {
+    if (!caso.demo) { novaConversa(caso.id); return; }
+    WA.confirmarClaudeDemo(caso, function () { novaConversa(caso.id, { confirmarClaudeDemo: true }); });
   }
 
   // ---------- Caso ----------
@@ -264,7 +269,8 @@
       var st = r[1];
       WA.ultimaArea = caso.area;
       var p = pagina(view);
-      p.appendChild(migalhas([{ texto: 'Início', href: '#/' }, { texto: caso.areaNome, href: '#/a/' + caso.area }, { texto: caso.cliente ? caso.cliente.nome : 'Cliente', href: caso.cliente ? '#/c/' + caso.cliente.id : null }, { texto: caso.titulo }]));
+      p.appendChild(migalhas(caso.demo ? [{ texto: 'Modo demo', href: '#/demo' }, { texto: caso.titulo }] : [{ texto: 'Início', href: '#/' }, { texto: caso.areaNome, href: '#/a/' + caso.area }, { texto: caso.cliente ? caso.cliente.nome : 'Cliente', href: caso.cliente ? '#/c/' + caso.cliente.id : null }, { texto: caso.titulo }]));
+      if (caso.demo) p.appendChild(WA.faixa('azul', 'Caso fictício', 'Só o título vem do disco: é o nome da pasta. Cliente, resumo, arquivos e prazos abaixo são inventados, e o WrapAdv não abriu nenhum arquivo desta pasta.'));
 
       var consent = caso.consentimentoIa;
       if (consent && consent.informado === false) {
@@ -280,7 +286,7 @@
       fatos.appendChild(fato('Juízo', caso.orgao || 'Não informado'));
       fatos.appendChild(fato('Fase', WA.FASES[caso.fase] || caso.fase));
       var cli = caso.cliente;
-      fatos.appendChild(fato('Cliente', cli ? WA.link('#/c/' + cli.id, cli.nome + ' (' + cli.tipo + ')') : '—'));
+      fatos.appendChild(fato('Cliente', cli ? WA.link('#/c/' + cli.id, cli.nome + ' (' + cli.tipo + ')') : (caso.demo ? 'Maria Exemplo (fictícia)' : '—')));
       fatos.appendChild(fato('Parte contrária', nomesPartes(caso.parteContraria) || 'Não informada'));
       cab.appendChild(fatos);
       if (caso.tambemEm) cab.appendChild(el('p', { class: 'dica', text: caso.tambemEm }));
@@ -288,10 +294,11 @@
       if (caso.segredoDeJustica) chips.appendChild(el('span', { class: 'selo-sigilo', text: 'Segredo de justiça' }));
       if (caso.sigiloReforcado) chips.appendChild(el('span', { class: 'selo-sigilo', text: 'Sigilo reforçado' }));
       if (caso.adotado) chips.appendChild(el('span', { class: 'chip', text: 'Pasta adotada no lugar' }));
+      if (caso.demo) chips.appendChild(el('span', { class: 'chip', text: 'Somente leitura' }));
       if (chips.children.length) cab.appendChild(chips);
 
       var acoes = el('div', 'caso-acoes');
-      acoes.appendChild(WA.botao('Trabalhar com o Claude', 'btn-primario btn-grande', function () { novaConversa(caso.id); }));
+      acoes.appendChild(WA.botao(caso.demo ? 'Abrir o Claude nesta pasta' : 'Trabalhar com o Claude', 'btn-primario btn-grande', function () { trabalharNoCaso(caso); }));
       var seletor = el('label', 'seletor-modo');
       seletor.appendChild(document.createTextNode('Modo deste caso'));
       var sel = el('select', { 'aria-label': 'Modo deste caso' });
@@ -308,7 +315,7 @@
         WA.put('/api/casos/' + caso.id + '/modo', { modo: sel.value || null }).then(function (c) { mostrarAviso(c); WA.toast('Modo deste caso: ' + c.modo.rotulo); }).catch(function (e) { WA.erro(e); sel.value = caso.modo.configurado || ''; });
       });
       seletor.appendChild(sel);
-      acoes.appendChild(seletor);
+      if (!caso.demo) acoes.appendChild(seletor);
       cab.appendChild(acoes);
       mostrarAviso(caso);
       cab.appendChild(aviso);
@@ -396,14 +403,14 @@
           var v = el('div', 'vazio vazio-pequeno');
           v.appendChild(WA.ilustracao('conversa-vazia', ''));
           v.appendChild(el('h2', { text: 'Nenhuma conversa neste caso' }));
-          v.appendChild(el('p', { text: 'Comece uma conversa para pedir resumos, minutas ou cálculo de prazos.' }));
-          v.appendChild(WA.botao('Trabalhar com o Claude', 'btn-primario', function () { novaConversa(caso.id); }));
+          v.appendChild(el('p', { text: caso.demo ? 'No demo, o Claude só abre nesta pasta depois da sua confirmação, e só para leitura.' : 'Comece uma conversa para pedir resumos, minutas ou cálculo de prazos.' }));
+          v.appendChild(WA.botao(caso.demo ? 'Abrir o Claude nesta pasta' : 'Trabalhar com o Claude', 'btn-primario', function () { trabalharNoCaso(caso); }));
           painel.appendChild(v);
           return;
         }
         var cab = el('div', 'cabeca-acoes');
         cab.style.marginBottom = '16px';
-        cab.appendChild(WA.botao('+ Nova conversa', 'btn-primario', function () { novaConversa(caso.id); }));
+        cab.appendChild(WA.botao('+ Nova conversa', 'btn-primario', function () { trabalharNoCaso(caso); }));
         painel.appendChild(cab);
         var l = el('div', 'conversas');
         lista.forEach(function (t) {

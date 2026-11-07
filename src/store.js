@@ -63,7 +63,7 @@ class Store {
     this.debounceMs = debounceMs;
     const cfg = readJson(this.configFile, null);
     this.config = {
-      versao: 1, raiz: null, modoPadrao: null, claudeBin: '', adotados: [], ignorados: [], avisoTreinamentoVisto: false,
+      versao: 1, raiz: null, modoPadrao: null, claudeBin: '', adotados: [], ignorados: [], avisoTreinamentoVisto: false, modoDemo: false, demoRaiz: null,
       ...(cfg && typeof cfg === 'object' ? cfg : {}),
     };
     this.tarefas = new Map(); // tarefaId -> { tarefa, entries }
@@ -86,7 +86,8 @@ class Store {
       if (patch.modoPadrao !== null && !modoValido(patch.modoPadrao)) throw Object.assign(new Error('Modo de permissão inválido'), { status: 400 });
       this.config.modoPadrao = patch.modoPadrao;
     }
-    for (const k of ['raiz', 'claudeBin']) if (typeof patch[k] === 'string') this.config[k] = patch[k];
+    for (const k of ['raiz', 'claudeBin', 'demoRaiz']) if (typeof patch[k] === 'string') this.config[k] = patch[k];
+    if (typeof patch.modoDemo === 'boolean') this.config.modoDemo = patch.modoDemo;
     for (const k of ['adotados', 'ignorados']) if (Array.isArray(patch[k])) this.config[k] = patch[k].filter((x) => typeof x === 'string');
     if (typeof patch.avisoTreinamentoVisto === 'boolean') this.config.avisoTreinamentoVisto = patch.avisoTreinamentoVisto;
     this._gravarConfig();

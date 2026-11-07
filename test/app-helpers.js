@@ -98,7 +98,7 @@ async function setup(t, { env = {}, appOpts = {} } = {}) {
   const raiz = path.join(base, 'Escritório');
   const logFile = path.join(base, 'fake.log');
   const estado = path.join(base, 'fake-estado');
-  const appEnv = { ...process.env, CLAUDE_BIN: FAKE_BIN, FAKE_CLAUDE_LOG: logFile, FAKE_CLAUDE_STATE: estado, FAKE_CLAUDE_PROJECTS: path.join(base, 'projects'), ...env };
+  const appEnv = { ...process.env, WRAPADV_DEMO: '', CLAUDE_BIN: FAKE_BIN, FAKE_CLAUDE_LOG: logFile, FAKE_CLAUDE_STATE: estado, FAKE_CLAUDE_PROJECTS: path.join(base, 'projects'), ...env };
   const app = createApp({ dataDir, env: appEnv, storeDebounceMs: 0, sinalTimeoutMs: 1500, ...appOpts });
   await app.listen(0);
   t.after(async () => {

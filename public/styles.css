@@ -565,3 +565,25 @@ pre.code { white-space: pre; }
 
 /* Boas-vindas: sem a barra do topo (não há raiz para buscar nem criar). */
 body.tela-boas-vindas #topo { display: none; }
+
+/* Modo demo: selo sempre visível no topo; sem "Novo", porque o demo não cria nada. */
+.selo-demo { display: none; padding: 5px 12px; border: 1px solid var(--amarelo-borda); border-radius: 999px; background: var(--amarelo-fundo); color: var(--amarelo-texto); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.selo-demo:hover { text-decoration: none; border-color: var(--amarelo-texto); }
+body.modo-demo .selo-demo { display: inline-block; }
+body.modo-demo #topo-novo { display: none; }
+.demo-raiz { margin: 22px 0 18px; }
+.demo-raiz-linha { display: flex; gap: 10px; align-items: stretch; }
+.demo-raiz-linha .campo { flex: 1; min-width: 0; }
+.demo-raiz-linha .btn { flex: none; }
+.demo-lista-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 14px; }
+.demo-lista-cabeca .secao-titulo { margin: 0; }
+.pagina > .faixa + .faixa { margin-top: 10px; }
+.linha-caso .cnj { word-break: break-all; }
+.dlg-demo { padding: 22px; overflow: auto; }
+.dlg-demo h2 { font-family: var(--serifa); font-weight: 400; font-size: 25px; }
+.dlg-demo .caminho-mono { display: block; margin: 8px 0 12px; color: var(--cinza-600); word-break: break-all; }
+.dlg-demo .rodape-form { margin-top: 18px; }
+@media (max-width: 899px) {
+  .demo-raiz-linha { flex-direction: column; }
+  .selo-demo { font-size: 12px; padding: 4px 9px; }
+}
