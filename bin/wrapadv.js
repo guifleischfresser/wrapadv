@@ -1,0 +1,45 @@
+#!/usr/bin/env node
+'use strict';
+// Origem: guifleischfresser/claude-code-wrap@430b050 (bin/ccw.js), MIT. Adaptado para o WrapAdv.
+const { createApp } = require('../src/server');
+const { abrirNavegador } = require('../src/abrir-navegador');
+
+function parseArgs(argv) {
+  const out = { open: true, port: undefined };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--no-open') out.open = false;
+    else if (a === '--port') out.port = Number(argv[++i]);
+    else if (a.startsWith('--port=')) out.port = Number(a.slice(7));
+  }
+  return out;
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const envPort = Number(process.env.WRAPADV_PORT || process.env.PORT);
+  const port = Number.isInteger(opts.port) && opts.port >= 0 ? opts.port : (Number.isInteger(envPort) && envPort > 0 ? envPort : 3790);
+  const app = createApp({ log: (m) => console.error(`[wrapadv] ${m}`) });
+  const actual = await app.listen(port);
+  const url = `http://127.0.0.1:${actual}/`;
+  console.log(`WrapAdv rodando em ${url}`);
+  console.log(`Dados em ${app.store.dataDir}`);
+  const noOpen = !opts.open || ['1', 'true', 'yes'].includes(String(process.env.NO_OPEN || '').toLowerCase());
+  if (!noOpen) abrirNavegador(url, { onError: () => console.log(`Abra no navegador: ${url}`) });
+
+  let closing = false;
+  const shutdown = () => {
+    if (closing) return;
+    closing = true;
+    console.log('Encerrando…');
+    app.close().finally(() => process.exit(0));
+    setTimeout(() => process.exit(0), 7000).unref();
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+main().catch((err) => {
+  console.error(`Falha ao iniciar: ${err.message}`);
+  process.exit(1);
+});

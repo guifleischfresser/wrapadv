@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 200" role="img" aria-label="Pasta fechada com um laço">
+  <ellipse cx="140" cy="182" rx="96" ry="6" fill="#EFECE6"/>
+  <g fill="none" stroke="#6F6A61" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M52 52a8 8 0 018-8h46l14 14h100a8 8 0 018 8v102a8 8 0 01-8 8H60a8 8 0 01-8-8z" fill="#EBCB86"/>
+    <path d="M52 76a8 8 0 018-8h160a8 8 0 018 8v88a8 8 0 01-8 8H60a8 8 0 01-8-8z" fill="#F6E7BE"/>
+    <path d="M140 68v104" stroke="#8FB0D6" stroke-width="7"/>
+    <path d="M140 108c-30-30-52-14-40 2 8 10 28 6 40-2zM140 108c30-30 52-14 40 2-8 10-28 6-40-2z" fill="#DCE8F5"/>
+    <circle cx="140" cy="108" r="6" fill="#B9D0EA"/>
+    <path d="M136 114l-10 22M144 114l10 22" stroke="#8FB0D6" stroke-width="3"/>
+  </g>
+  <g fill="none" stroke="#B9B3A8" stroke-width="1.2" stroke-linecap="round"><path d="M40 30l6 6M46 30l-6 6M238 24l5 5M243 24l-5 5"/><circle cx="246" cy="64" r="2.5"/></g>
+</svg>
