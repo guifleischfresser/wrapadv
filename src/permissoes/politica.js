@@ -219,6 +219,20 @@ function classificarCaminho(ctx, abs, escrita) {
   const ehFicha = fichas.some((f) => dentro(ctx, abs, f));
   const ehEstilo = estilo && dentro(ctx, abs, estilo);
 
+  // Assistente jurídico (mod) instalado: a memória de preferências e o perfil de escrita são dele.
+  // Ficam com a regra normal do modo (sem cartão extra); dado de cliente nunca entra (ver classificarNormal).
+  if (ctx.mod && raiz && !caso) {
+    const memoria = P.join(raiz, 'MEMORIA');
+    const perfil = P.join(estilo || P.join(raiz, 'ESTILO'), 'perfil-de-escrita.md');
+    const ehMemoria = dentro(ctx, abs, memoria);
+    if (escrita && ((ehMemoria && /\.md$/i.test(nome)) || igual(ctx, abs, perfil))) {
+      return resultado('neutro', 'memoria-do-assistente', 'Memória e estilo do assistente jurídico.', base);
+    }
+    if (!escrita && (ehMemoria || dentro(ctx, abs, P.join(raiz, 'WIKI')))) {
+      return resultado('neutro', 'memoria-do-assistente', 'Memória e biblioteca do assistente jurídico.', base);
+    }
+  }
+
   if (escrita) {
     if (dentroDoPropriocaso) {
       const primeiro = relCaso[0];
@@ -326,6 +340,12 @@ function classificarNormal(ctx, toolName, input, { cwd } = {}) {
       const r = classificarCaminho(ctx, normalizar(ctx, c, cwd || ctx.casoDir), escrita);
       if (!pior || PRIORIDADE[r.acao] > PRIORIDADE[pior.acao]) pior = r;
     }
+    if (pior && pior.tipo === 'memoria-do-assistente' && escrita) {
+      const texto = textoGravado(ti);
+      if (RE_CPF.test(texto) || RE_CNPJ.test(texto) || RE_CNJ.test(texto)) {
+        return resultado('negar', 'memoria-sigilo', 'A memória e o perfil de escrita valem para todos os casos: não grave CPF, CNPJ nem número de processo neles. Dados do cliente ficam na pasta do caso.', { escrita: true });
+      }
+    }
     if (pior && pior.tipo === 'editar-peca') {
       const lacuna = lacunaEmPeca(ctx, nome, ti, cwd);
       if (lacuna) return lacuna;
@@ -383,6 +403,7 @@ function contextoDeEnv(env, fsLike, plataforma = process.platform) {
     casoDir: env.WRAPADV_CASO || null,
     fichaDir: env.WRAPADV_FICHA || null,
     estiloDir: env.WRAPADV_ESTILO || null,
+    mod: env.WRAPADV_MOD === '1',
     dataDir: env.WRAPADV_HOME || null,
     home: env.HOME || env.USERPROFILE || null,
     casos,

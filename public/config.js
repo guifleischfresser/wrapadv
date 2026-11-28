@@ -190,9 +190,10 @@
   }
 
   T.config = function (view) {
-    return Promise.all([WA.get('/api/status'), WA.get('/api/config')]).then(function (r) {
+    return Promise.all([WA.get('/api/status'), WA.get('/api/config'), WA.get('/api/integracoes')]).then(function (r) {
       var st = r[0];
       var cfg = r[1];
+      var integ = r[2];
       WA.estado.status = st;
       var p = el('div', 'pagina');
       view.appendChild(p);
@@ -230,7 +231,11 @@
 
       // Estilo de escrita
       var s1 = secao('estilo', 'Estilo de escrita', 'O Claude aprende o seu jeito de redigir a partir das suas peças e modelos.');
-      s1.appendChild(el('div', { class: 'placeholder', text: 'Chega na Fase 2: você poderá subir seus modelos e gerar o perfil de escrita.' }));
+      if (st.mod.detectado) {
+        s1.appendChild(el('p', { text: 'Com o assistente jurídico instalado, peça numa conversa de qualquer caso: "aprenda o meu estilo". Ele lê as peças que você colocar em ESTILO/amostras (somente leitura) e grava o perfil em ESTILO/perfil-de-escrita.md, que o WrapAdv passa a mandar em toda conversa. O perfil não pode ter CPF, CNPJ nem número de processo.' }));
+      } else {
+        s1.appendChild(el('div', { class: 'placeholder', text: 'O aprendizado de estilo vem com o assistente jurídico (veja a seção Assistente jurídico). Sem ele, você pode escrever o ESTILO/perfil-de-escrita.md à mão: o WrapAdv já o manda em toda conversa.' }));
+      }
       add(s1, 'Estilo de escrita');
 
       // Áreas
@@ -323,11 +328,65 @@
       s5.appendChild(el('p', { text: 'Para desligar um conector de vez, remova-o em claude.ai → Configurações → Conectores. A lista dos que estão ativos aparece no começo de cada conversa.' }));
       add(s5, 'Conectores');
 
+      // Integrações (DataJud e Jusbrasil)
+      var sI = secao('integracoes', 'Integrações', 'Buscar as movimentações de um processo direto da fonte. A consulta só acontece quando você clica em "Buscar movimentações" na tela do caso, e só o número do processo sai do seu computador. As chaves ficam guardadas aqui, fora das pastas do escritório, e o Claude não tem acesso a elas.');
+      function blocoChave(opcoes) {
+        var info = integ[opcoes.id];
+        var b = el('div');
+        b.appendChild(el('h3', { text: opcoes.titulo }));
+        b.lastChild.style.cssText = 'font-size:15px;margin-top:18px';
+        b.appendChild(el('p', { text: opcoes.texto }));
+        b.lastChild.style.cssText = 'color:var(--cinza-600);font-size:14px;margin:4px 0 0';
+        var sit = info.configurada ? 'Configurada (' + info.final + ')' + (info.origem === 'ambiente' ? ', pela variável de ambiente' : '') : 'Não configurada';
+        b.appendChild(linha('Situação', sit, false));
+        var campo = el('input', { class: 'campo mono', type: 'password', autocomplete: 'off', placeholder: opcoes.placeholder, 'aria-label': opcoes.rotulo });
+        var row = el('div');
+        row.style.cssText = 'display:flex;gap:10px;margin:14px 0 4px;flex-wrap:wrap';
+        row.appendChild(campo);
+        row.appendChild(WA.botao('Salvar', 'btn-pequeno', function () {
+          var v = campo.value.trim();
+          if (!v) return WA.toast('Cole a chave antes de salvar.');
+          var corpo = {};
+          corpo[opcoes.id] = {};
+          corpo[opcoes.id][opcoes.campo] = v;
+          return WA.put('/api/integracoes', corpo).then(function () { WA.toast('Guardado.'); return WA.recarregar(); }).catch(WA.erro);
+        }));
+        if (info.configurada && info.origem === 'arquivo') {
+          row.appendChild(WA.botao('Apagar', 'btn-pequeno', function () {
+            var corpo = {};
+            corpo[opcoes.id] = {};
+            corpo[opcoes.id][opcoes.campo] = null;
+            return WA.put('/api/integracoes', corpo).then(function () { WA.toast('Apagado.'); return WA.recarregar(); }).catch(WA.erro);
+          }));
+        }
+        if (opcoes.testar && info.configurada) {
+          row.appendChild(WA.botao('Testar', 'btn-pequeno', function () {
+            return WA.post(opcoes.testar).then(function () { WA.toast('A chave funciona.'); }).catch(WA.erro);
+          }));
+        }
+        b.appendChild(row);
+        return b;
+      }
+      sI.appendChild(blocoChave({
+        id: 'datajud', campo: 'chave', titulo: 'DataJud (CNJ), gratuito',
+        texto: 'Base pública do CNJ com as movimentações dos tribunais. Copie a "chave pública" (APIKey) que o CNJ publica na página Acesso da wiki do DataJud e cole aqui. O CNJ troca essa chave de tempos em tempos: se a consulta parar de funcionar, cole a nova.',
+        placeholder: 'Chave pública do DataJud', rotulo: 'Chave pública do DataJud', testar: '/api/integracoes/datajud/testar',
+      }));
+      sI.appendChild(blocoChave({
+        id: 'jusbrasil', campo: 'token', titulo: 'Jusbrasil Soluções, precisa de contrato',
+        texto: 'Só funciona com um contrato da API do Jusbrasil em nome do seu escritório, com o módulo de consulta de processos habilitado. O token vem do Jusbrasil junto com o contrato. Sem contrato, use o DataJud.',
+        placeholder: 'Token da API do Jusbrasil', rotulo: 'Token da API do Jusbrasil',
+      }));
+      if (!demo.ativo) add(sI, 'Integrações');
+
       // Mod
-      var s6 = secao('mod', 'Assistente jurídico', 'Conjunto opcional de skills e regras para o trabalho jurídico, instalado à parte.');
-      s6.appendChild(linha('Situação', st.mod.detectado ? 'Encontrado' : 'Não encontrado', false));
-      if (st.mod.escritorio) s6.appendChild(linha('Pasta ESCRITORIO do mod', st.mod.escritorio, true));
-      if (!st.mod.detectado) s6.appendChild(el('div', { class: 'placeholder', text: 'A instalação do assistente jurídico pelo WrapAdv chega em fase posterior. Por ora, instale-o pelo repositório dele; o WrapAdv funciona sem ele.' }));
+      var s6 = secao('mod', 'Assistente jurídico', 'Conjunto opcional de skills e regras para o trabalho jurídico (estilo de escrita, memória de preferências, checagem de jurisprudência, prazos), instalado à parte.');
+      s6.appendChild(linha('Situação', st.mod.detectado ? 'Instalado e ligado às conversas do WrapAdv' : 'Não encontrado', false));
+      if (st.mod.detectado) {
+        s6.appendChild(el('p', { text: 'Nas conversas do WrapAdv o assistente usa as pastas deste escritório (área, cliente, caso) e a fase de cada caso. Casos novos e mudanças de fase continuam sendo feitos aqui no WrapAdv. A memória dele fica em MEMORIA/ e o perfil de escrita em ESTILO/, sem dados de clientes.' }));
+      } else {
+        s6.appendChild(el('div', { class: 'placeholder', text: 'Instale o assistente jurídico pelo repositório dele (assistente-juridico-claude). Quando ele estiver instalado, o WrapAdv liga os dois sozinho. O WrapAdv funciona sem ele.' }));
+      }
       add(s6, 'Assistente jurídico');
 
       // Privacidade

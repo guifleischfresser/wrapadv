@@ -42,6 +42,8 @@ A tela de boas-vindas confere o Claude Code e pergunta onde ficam seus casos. Ca
 - **Conectores (MCP):** todo `mcp__*` vira cartão, com o aviso de que dados podem sair do computador.
 - **Segunda barreira:** o settings é validado antes de iniciar, um hook avisa que as regras carregaram, e o servidor dos cartões reaplica a política de `src/permissoes/politica.js`.
 
+**Integrações:** o [assistente jurídico](https://github.com/guifleischfresser/assistente-juridico-claude), se instalado, passa a funcionar dentro das pastas de cada caso (skills, estilo, memória, checagem de jurisprudência). As movimentações dos processos podem ser buscadas no DataJud (CNJ, gratuito) ou no Jusbrasil (com contrato). Veja o [guia de integrações](docs/integracoes.md) para colocar as chaves.
+
 **Antes de usar com dados de clientes:** o Claude Code envia à Anthropic os prompts, os `CLAUDE.md`, o conteúdo dos arquivos lidos e a saída das ferramentas. Em conta pessoal (Pro/Max), confira em claude.ai → Configurações → Privacidade se o uso das conversas para treinamento está desligado; para dados de clientes, prefira um plano comercial. Use disco criptografado.
 
 ## Desenvolvimento

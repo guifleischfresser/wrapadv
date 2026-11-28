@@ -10,7 +10,8 @@ const { mascararDocumento } = require('./documento');
 const { detectarNuvem } = require('./nuvem');
 
 const PROFUNDIDADE_MAX = 6;
-const IGNORAR = new Set(['node_modules', 'ESTILO', '_cadastro']);
+// MEMORIA, WIKI, HANDOFFS e _versoes são do assistente jurídico (mod), não casos.
+const IGNORAR = new Set(['node_modules', 'ESTILO', '_cadastro', 'MEMORIA', 'WIKI', 'HANDOFFS', '_versoes']);
 
 function subdirs(dir) {
   try {

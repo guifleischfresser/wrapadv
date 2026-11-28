@@ -316,6 +316,24 @@
       });
       seletor.appendChild(sel);
       if (!caso.demo) acoes.appendChild(seletor);
+      // Movimentações: consulta na fonte só no clique; grava MOVIMENTACOES.md no caso.
+      if (!caso.demo && caso.numeroCnj) {
+        var mov = el('label', 'seletor-modo');
+        mov.appendChild(document.createTextNode('Movimentações'));
+        var fonte = el('select', { 'aria-label': 'Fonte das movimentações' });
+        fonte.appendChild(el('option', { value: 'datajud', text: 'DataJud (CNJ)' }));
+        fonte.appendChild(el('option', { value: 'jusbrasil', text: 'Jusbrasil (contrato)' }));
+        mov.appendChild(fonte);
+        acoes.appendChild(mov);
+        acoes.appendChild(WA.botao('Buscar movimentações', '', function () {
+          return WA.post('/api/casos/' + caso.id + '/movimentacoes', { fonte: fonte.value }).then(function (r) {
+            WA.toast(r.registros ? WA.plural(r.movimentacoes, 'movimentação gravada', 'movimentações gravadas') + ' em ' + r.arquivo + '.' : 'Nenhum registro deste processo nesta fonte.');
+          }).catch(function (e) {
+            if (e && (e.codigo === 'sem-chave' || e.codigo === 'sem-token')) { WA.erro(e); WA.ir('#/config'); return; }
+            WA.erro(e);
+          });
+        }));
+      }
       cab.appendChild(acoes);
       mostrarAviso(caso);
       cab.appendChild(aviso);

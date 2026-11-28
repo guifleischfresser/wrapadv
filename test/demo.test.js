@@ -453,7 +453,11 @@ test('o servidor do demo só escuta em 127.0.0.1 e o módulo da varredura não u
   assert.ok(!/require\(/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'escritorio', 'redacao.js'), 'utf8')));
 });
 
-test('o código do app não fala com a rede além do próprio 127.0.0.1', () => {
+// Única exceção: as integrações que o advogado liga e aciona no clique (docs/integracoes.md).
+// Só os hosts oficiais e só dentro de src/integracoes/.
+const HOSTS_DAS_INTEGRACOES = /^https:\/\/(api-publica\.datajud\.cnj\.jus\.br|datajud-wiki\.cnj\.jus\.br|op\.digesto\.com\.br|api\.jusbrasil\.com\.br)(\/|$)/;
+
+test('o código do app não fala com a rede além do próprio 127.0.0.1 (e das integrações oficiais, só em src/integracoes/)', () => {
   const raizApp = path.join(__dirname, '..');
   const arquivos = [];
   for (const d of ['src', 'bin', 'public']) {
@@ -464,7 +468,14 @@ test('o código do app não fala com a rede além do próprio 127.0.0.1', () => 
   assert.ok(arquivos.length > 20);
   for (const a of arquivos) {
     const fonte = fs.readFileSync(a, 'utf8');
-    for (const m of fonte.matchAll(/https?:\/\/[^\s'"`)]+/g)) assert.match(m[0], /^http:\/\/(127\.0\.0\.1|localhost|\$\{)/, `${path.relative(raizApp, a)}: ${m[0]}`);
+    const rel = path.relative(raizApp, a).split(path.sep).join('/');
+    const integracao = rel.startsWith('src/integracoes/');
+    for (const m of fonte.matchAll(/https?:\/\/[^\s'"`)]+/g)) {
+      if (integracao && HOSTS_DAS_INTEGRACOES.test(m[0])) continue;
+      assert.match(m[0], /^http:\/\/(127\.0\.0\.1|localhost|\$\{)/, `${rel}: ${m[0]}`);
+    }
+    // fetch para fora só nas integrações; o servidor recebe o fetch delas por injeção (fetchExterno).
+    if (!integracao && rel !== 'src/server.js') assert.ok(!/globalThis\.fetch|\bfetch\(/.test(fonte) || rel.startsWith('public/'), rel); // no navegador a CSP default-src 'self' já prende o fetch
     assert.ok(!/require\('node:https'\)|sentry|posthog|analytics\.|mixpanel/i.test(fonte.replace(/analyticsDisabled/g, '')), a);
   }
 });
