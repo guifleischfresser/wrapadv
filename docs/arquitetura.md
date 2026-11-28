@@ -31,7 +31,7 @@ src/server.js ── índice/varredura (src/escritorio/) ── disco do advogad
 
 ## Política de redação
 
-Antes de redigir uma peça, o Claude busca os dados no próprio caso (outro caso só com autorização). Se faltar dado ou decisão estratégica, ele para e faz uma lista curta de perguntas, com recomendação quando couber. A peça completa só vem depois das respostas. O texto único fica em `src/escritorio/redacao.js`.
+Antes de redigir uma peça, o Claude busca os dados no próprio caso (outro caso só com autorização, salvo quando o advogado já pediu expressamente para olhar aquele caso). Se faltar dado ou decisão estratégica, ele para e faz uma lista curta e numerada de perguntas, com recomendação quando couber. A peça completa só vem depois das respostas. O texto único fica em `src/escritorio/redacao.js`.
 
 | Onde | O que cobre |
 |---|---|
