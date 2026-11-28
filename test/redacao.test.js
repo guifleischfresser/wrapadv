@@ -27,6 +27,8 @@ test('a política manda buscar, parar, perguntar e recomendar, e só redigir dep
   assert.match(POLITICA_REDACAO, /Outro caso só com autorização/);
   assert.match(POLITICA_REDACAO, /pare antes de redigir/);
   assert.match(POLITICA_REDACAO, /lista curta e objetiva de perguntas/);
+  assert.match(POLITICA_REDACAO, /numerada \(1\., 2\., 3\.\), uma pergunta por número/);
+  assert.match(POLITICA_REDACAO, /já pediu expressamente para olhar aquele caso/);
   assert.match(POLITICA_REDACAO, /recomende uma/);
   assert.match(POLITICA_REDACAO, /Redija só depois das respostas/);
   assert.match(POLITICA_REDACAO, /invente dado/);
@@ -142,4 +144,5 @@ test('segunda barreira: sem regras nem hooks no CLI, o servidor dos cartões neg
 test('claudeCaso e claudeRaiz seguem sem documento do cliente', () => {
   const txt = claudeCaso({ titulo: 'x', area: 'civel' }, { nome: 'Fulano', documento: '123.456.789-09' }) + claudeRaiz();
   assert.ok(!txt.includes('123.456.789-09'));
+  assert.match(claudeRaiz(), /já pediu expressamente para olhar aquele caso, não peça de novo/);
 });
