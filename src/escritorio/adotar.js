@@ -9,6 +9,7 @@ const { writeJsonAtomic, readJson } = require('../store');
 const { areaValida, areaPorId } = require('./areas');
 const { validarCnj } = require('./cnj');
 const { FASES } = require('./criar');
+const { recusarNoAcervo } = require('./acervo');
 
 function erro(status, msg) {
   return Object.assign(new Error(msg), { status });
@@ -23,9 +24,13 @@ const ehDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { retu
  * @param {string} o.area
  * @param {string} [o.clienteId] cliente já catalogado
  * @param {{tipo: 'PF'|'PJ', nome: string, documento?: string}} [o.cliente] novo cliente (ficha na própria pasta do cliente)
+ * @param {{ agora?: number, acervo?: string|null }} [opts] acervo: pasta somente leitura (adotar lá é recusado)
  */
-function adotarNoLugar({ casoDir, clienteDir, area, clienteId, cliente, titulo, assunto, numeroCnj, fase, parteContraria, privacidade }, { agora } = {}) {
+function adotarNoLugar({ casoDir, clienteDir, area, clienteId, cliente, titulo, assunto, numeroCnj, fase, parteContraria, privacidade }, { agora, acervo } = {}) {
   if (!path.isAbsolute(String(casoDir || ''))) throw erro(400, 'Use um caminho absoluto.');
+  // Acervo é somente leitura: nem caso.json nem cliente.json são gravados lá.
+  recusarNoAcervo(casoDir, acervo);
+  recusarNoAcervo(clienteDir || path.dirname(casoDir), acervo);
   if (!ehDir(casoDir)) throw erro(400, 'A pasta do caso não existe.');
   if (!areaValida(area)) throw erro(400, `Área desconhecida: ${area}`);
   if (fs.existsSync(path.join(casoDir, 'caso.json'))) throw erro(409, 'Esta pasta já está catalogada.');

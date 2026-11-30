@@ -44,6 +44,10 @@ Antes de redigir uma peça, o Claude busca os dados no próprio caso (outro caso
 
 Limites: a parte de buscar e perguntar é instrução ao modelo, não uma trava. A barreira só vê texto gravado em `pecas/` pelas ferramentas de escrita. Ela não vê o texto da conversa nem o `.docx` gerado por comando, que passa pelo cartão do advogado, e reconhece só marcadores conhecidos. A lista é conservadora para não barrar texto jurídico, como "art. 5º, XXX".
 
+## Acervo somente leitura
+
+Pasta antiga de clientes fora da raiz, só para consulta. `src/escritorio/acervo.js` resolve o caminho efetivo (`WRAPADV_ACERVO` → `acervoRaiz` do `config.json` → sem acervo) e o valida: absoluto, existente, não a raiz do disco, sem sobrepor a pasta do escritório nem a de dados. Fora do demo, o runner passa o acervo em `--add-dir` e avisa no `contexto.md` que é proibido gravar lá. O settings libera `Read(<acervo>/**)`, nega `Edit/Write/MultiEdit/NotebookEdit` na pasta e em `/**`, põe `WRAPADV_ACERVO` no `env` e liga o guarda de `Bash|PowerShell`. O validador exige tudo isso quando o `env` tem o acervo. Em `politica.js`, depois da pasta de dados e dos segredos, caminho real (após realpath) no acervo dá `permitir` na leitura e `negar` na escrita. Um atalho no acervo que aponta para fora vira cartão, e comando que cita o acervo é negado. O app também não grava lá: `adotarNoLugar`, `POST /api/catalogar/adotar`, `POST /api/raiz` e as rotas que gravam no caso recusam com 400.
+
 ## Modo demo
 
 Guia de uso em [`demo.md`](demo.md). Liga por `modoDemo` em `config.json` ou por `WRAPADV_DEMO=1`.

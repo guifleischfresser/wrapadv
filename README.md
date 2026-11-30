@@ -28,7 +28,7 @@ npm start
 
 Veja o [guia do modo demo](docs/demo.md): como ligar e desligar, escolher a pasta raiz, o que acontece com arquivos soltos e o aviso de somente leitura.
 
-Variáveis úteis: `WRAPADV_DEMO=1` (força o demo nesta execução), `WRAPADV_HOME` (pasta de dados; padrão `~/.wrapadv`), `WRAPADV_PORT`, `CLAUDE_BIN` (caminho do `claude`), `NO_OPEN=1`.
+Variáveis úteis: `WRAPADV_DEMO=1` (força o demo nesta execução), `WRAPADV_ACERVO` (pasta do acervo, somente leitura; prevalece sobre a configuração nesta execução), `WRAPADV_HOME` (pasta de dados; padrão `~/.wrapadv`), `WRAPADV_PORT`, `CLAUDE_BIN` (caminho do `claude`), `NO_OPEN=1`.
 
 ## Modo advogado
 
@@ -41,6 +41,8 @@ A tela de boas-vindas confere o Claude Code e pergunta onde ficam seus casos. Ca
 - **Outro caso:** sempre passa por cartão ou por inclusão explícita (botão, chip `@caso` ou "Permitir nesta conversa"). Texto solto não inclui nada.
 - **Conectores (MCP):** todo `mcp__*` vira cartão, com o aviso de que dados podem sair do computador.
 - **Segunda barreira:** o settings é validado antes de iniciar, um hook avisa que as regras carregaram, e o servidor dos cartões reaplica a política de `src/permissoes/politica.js`.
+
+**Acervo (somente leitura):** os casos antigos que ficam fora da pasta do escritório podem ser consultados pelo Claude sem catalogar nada. Em **Configurações › Acervo**, informe o caminho absoluto da pasta (ex.: `C:\Users\voce\Acervo` ou `/home/voce/acervo`) e clique em Salvar; Remover desliga. Também dá para definir por `WRAPADV_ACERVO` (ex.: `$env:WRAPADV_ACERVO="D:\Acervo"`), que prevalece sobre a configuração e trava a edição na tela até você tirar a variável e reabrir o app. O acervo não pode ser a pasta do escritório nem a de dados (nem ficar dentro ou acima delas), nem a raiz do disco. **Nada é gravado no acervo:** o Claude lê, mas não grava, edita, move, apaga nem cria arquivos lá, e o app recusa catalogar pastas do acervo, então nenhum `caso.json` é criado. No modo demo o acervo não é passado ao Claude.
 
 **Integrações:** o [assistente jurídico](https://github.com/guifleischfresser/assistente-juridico-claude), se instalado, passa a funcionar dentro das pastas de cada caso (skills, estilo, memória, checagem de jurisprudência). As movimentações dos processos podem ser buscadas no DataJud (CNJ, gratuito) ou no Jusbrasil (com contrato). Veja o [guia de integrações](docs/integracoes.md) para colocar as chaves.
 

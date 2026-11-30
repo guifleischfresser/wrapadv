@@ -4,7 +4,7 @@
 // sem passar por validarSettings(). Todos os caminhos de regra vêm de politica.js.
 const path = require('node:path');
 const { MODOS, definicaoDoModo } = require('./modos');
-const { DIRS_IMUTAVEIS, ESCRITA_PERMITIDA_DIRS, ESCRITA_PERMITIDA_ARQUIVOS, normalizar } = require('./politica');
+const { DIRS_IMUTAVEIS, ESCRITA_PERMITIDA_DIRS, ESCRITA_PERMITIDA_ARQUIVOS, FERRAMENTAS_ESCRITA, normalizar } = require('./politica');
 
 const BIN_DIR = path.join(__dirname, '..', '..', 'bin');
 const HOOK_GUARDA_CASO = path.join(BIN_DIR, 'hooks', 'guarda-caso.js');
@@ -18,6 +18,13 @@ const RE_REGRA = /^[A-Za-z_*][A-Za-z0-9_*:.-]*(\([^\n]+\))?$/;
 const FERRAMENTAS_EDICAO = ['Edit', 'Write'];
 // Sem caminho na regra: vale em qualquer sistema, sem depender da forma //c/... do Windows.
 const NEGADAS_NO_DEMO = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash', 'PowerShell', 'WebFetch', 'WebSearch'];
+const MATCHER_COMANDOS = 'Bash|PowerShell';
+
+/** Deny de uma ferramenta de escrita no acervo inteiro: a própria pasta e tudo abaixo dela. */
+function regrasDeEscritaNoAcervo(ferr, A, plataforma) {
+  const c = caminhoDeRegra(A, plataforma);
+  return [`${ferr}(${c})`, `${ferr}(${c}/**)`];
+}
 
 /**
  * Regra de caminho absoluto para o CLI: "//" + caminho (verificado no Linux: `///tmp/x/**`).
@@ -53,7 +60,7 @@ function comandoDeHook(script, { plataforma = process.platform, node = process.e
 function gerarSettings({
   modo, raiz, casoDir, fichaDir, estiloDir, casosAdotadosFora = [], indicePath, incluidosPath, dataDir,
   url, token, runId, plataforma = process.platform, node = process.execPath, comSinal = true,
-  scripts = {}, realpath, demo = false, mod = false,
+  scripts = {}, realpath, demo = false, mod = false, acervoDir = null,
 }) {
   const def = definicaoDoModo(modo);
   const rule = (ferr, abs, sufixo = '/**') => `${ferr}(${caminhoDeRegra(abs, plataforma)}${sufixo})`;
@@ -63,12 +70,15 @@ function gerarSettings({
   const C = normalizar(N, casoDir, '/');
   const F = fichaDir ? normalizar(N, fichaDir, '/') : null;
   const E = estiloDir ? normalizar(N, estiloDir, '/') : null;
+  const A = acervoDir ? normalizar(N, acervoDir, '/') : null;
 
   const allow = [rule('Read', C), 'Glob', 'Grep'];
   if (F) allow.push(rule('Read', F));
   if (E) allow.push(rule('Read', E));
   // Assistente jurídico: lê a própria memória e a biblioteca (WIKI) sem cartão.
   if (mod && !demo) allow.push(rule('Read', `${R}/MEMORIA`), rule('Read', `${R}/WIKI`));
+  // Acervo: consulta sem cartão (fora do demo); escrita negada mais abaixo em qualquer caso.
+  if (A && !demo) allow.push(rule('Read', A));
 
   const ask = ['mcp__*'];
   // Honorários de qualquer caso (inclusive o próprio e os incluídos): sempre cartão.
@@ -101,6 +111,7 @@ function gerarSettings({
     negarEdicao(`${caminhoDeRegra(F, plataforma)}/**`);
   }
   if (E) negarEdicao(`${caminhoDeRegra(E, plataforma)}/amostras/**`);
+  if (A) for (const f of FERRAMENTAS_ESCRITA) deny.push(...regrasDeEscritaNoAcervo(f, A, plataforma));
   // Segredos e a pasta de dados do app: nem leitura nem escrita.
   for (const f of ['Read', ...FERRAMENTAS_EDICAO]) {
     deny.push(`${f}(**/*.pfx)`, `${f}(**/*.p12)`, `${f}(**/.env)`, `${f}(**/.env.*)`);
@@ -121,6 +132,8 @@ function gerarSettings({
   };
   // No demo o mesmo guarda (que nega) também cobre comandos e rede, além do deny das regras.
   if (demo) hooks.PreToolUse.push({ matcher: MATCHER_DEMO, hooks: [{ type: 'command', command: cmd(scripts.guardaCaso || HOOK_GUARDA_CASO) }] });
+  // Com acervo, comandos passam pelo guarda: os que citam o acervo são negados (inclusive no modo automático).
+  else if (A) hooks.PreToolUse.push({ matcher: MATCHER_COMANDOS, hooks: [{ type: 'command', command: cmd(scripts.guardaCaso || HOOK_GUARDA_CASO) }] });
   if (comSinal) hooks.SessionStart =[{ hooks: [{ type: 'command', command: cmd(scripts.sinal || HOOK_SINAL) }] }];
 
   const env = {
@@ -136,6 +149,7 @@ function gerarSettings({
   if (F) env.WRAPADV_FICHA = F;
   if (E) env.WRAPADV_ESTILO = E;
   if (demo) env.WRAPADV_DEMO = '1';
+  else if (A) env.WRAPADV_ACERVO = A;
   // Assistente jurídico (mod): o escritório e o layout vêm só por esta sessão; o config.json dele não muda.
   if (mod && !demo) Object.assign(env, { WRAPADV_MOD: '1', ADVOGADO_ESCRITORIO: R, ADVOGADO_LAYOUT: 'wrapadv' });
 
@@ -178,6 +192,21 @@ function validarHooks(hooks, erros) {
       return undefined;
     });
   }
+}
+
+/** Com WRAPADV_ACERVO no env: leitura liberada, escrita negada no acervo inteiro e guarda de comandos. */
+function validarAcervo(s, erros) {
+  const A = s.env.WRAPADV_ACERVO;
+  const plataforma = /^[a-zA-Z]:[\\/]|^\\\\/.test(A) ? 'win32' : 'posix';
+  const p = s.permissions && typeof s.permissions === 'object' ? s.permissions : {};
+  const allow = Array.isArray(p.allow) ? p.allow : [];
+  const deny = Array.isArray(p.deny) ? p.deny : [];
+  if (!allow.includes(`Read(${caminhoDeRegra(A, plataforma)}/**)`)) erros.push('permissions.allow sem a leitura do acervo');
+  for (const f of FERRAMENTAS_ESCRITA) {
+    for (const r of regrasDeEscritaNoAcervo(f, A, plataforma)) if (!deny.includes(r)) erros.push(`permissions.deny sem ${r} (acervo somente leitura)`);
+  }
+  const pre = s.hooks && Array.isArray(s.hooks.PreToolUse) ? s.hooks.PreToolUse : [];
+  if (!pre.some((g) => g && g.matcher === MATCHER_COMANDOS)) erros.push('hooks.PreToolUse sem o guarda de comandos do acervo');
 }
 
 /**
@@ -228,6 +257,7 @@ function validarSettings(s, { exigirSinal = true } = {}) {
       const pre = s.hooks && Array.isArray(s.hooks.PreToolUse) ? s.hooks.PreToolUse : [];
       if (!pre.some((g) => g && g.matcher === MATCHER_DEMO)) erros.push('hooks.PreToolUse do demo sem o guarda de comandos e rede');
     }
+    if (ehTexto(s.env.WRAPADV_ACERVO)) validarAcervo(s, erros);
   }
 
   if (/bypass/i.test(JSON.stringify(s))) erros.push('settings não pode mencionar bypass');
@@ -243,6 +273,6 @@ function gerarSettingsValidado(opts) {
 }
 
 module.exports = {
-  MODOS, MATCHER_CAMINHOS, MATCHER_MCP, HOOK_GUARDA_CASO, HOOK_GUARDA_MCP, HOOK_SINAL, NEGADAS_NO_DEMO,
+  MODOS, MATCHER_CAMINHOS, MATCHER_MCP, MATCHER_COMANDOS, HOOK_GUARDA_CASO, HOOK_GUARDA_MCP, HOOK_SINAL, NEGADAS_NO_DEMO,
   caminhoDeRegra, comandoDeHook, gerarSettings, validarSettings, gerarSettingsValidado,
 };

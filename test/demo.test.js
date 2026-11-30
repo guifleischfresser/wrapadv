@@ -273,6 +273,23 @@ test('Claude com confirmação: cwd na subpasta, regras do demo e contexto sem c
   assert.deepEqual(hashArvore(s.raiz), antes);
 });
 
+test('demo com acervo configurado: o acervo não vai ao Claude (sem --add-dir, allow, env nem contexto)', async (t) => {
+  const acervo = path.join(tmpDir(t), 'Acervo');
+  fs.mkdirSync(acervo);
+  const s = await subir(t, { env: { WRAPADV_ACERVO: acervo } });
+  const caso = await casoPorTitulo(s, 'Ação de Cobrança');
+  const conversa = await abrirConversa(s, caso);
+  await turno(s, conversa.id, 'oi');
+  const execucao = readLog(s.logFile).find((l) => l.args && l.args.includes('-p'));
+  assert.ok(!execucao.args.includes('--add-dir'));
+  const dir = s.app.store.sessaoDir(caso.id, conversa.id);
+  const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
+  assert.equal(settings.env.WRAPADV_ACERVO, undefined);
+  assert.ok(!settings.permissions.allow.some((r) => r.includes('Acervo')));
+  assert.ok(!fs.readFileSync(path.join(dir, 'contexto.md'), 'utf8').includes(acervo));
+  assert.deepEqual(fs.readdirSync(acervo), []);
+});
+
 test('o modo padrão do advogado não vale no demo, nem o automático', async (t) => {
   const s = await subir(t);
   await s.req('PUT', '/api/config', { body: { modoPadrao: 'automatico' } });

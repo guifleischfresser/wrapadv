@@ -13,6 +13,7 @@ const FERRAMENTAS_LEITURA = ['Read', 'Glob', 'Grep', 'LS', 'NotebookRead'];
 const FERRAMENTAS_ESCRITA = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
 const FERRAMENTAS_DE_CAMINHO = [...FERRAMENTAS_LEITURA, ...FERRAMENTAS_ESCRITA];
 const PREFIXO_MCP_APP = 'mcp__wrapadv__';
+const MOTIVO_ACERVO = 'O acervo é somente leitura: nada é gravado, movido, apagado ou criado lá (nem caso.json).';
 
 // Verbos (separados em palavras) que tornam uma ferramenta de conector "de envio":
 // nunca ganham "Permitir nesta conversa".
@@ -188,6 +189,12 @@ function classificarCaminho(ctx, abs, escrita) {
   if (/\.(pfx|p12)$/i.test(nome) || /^\.env(\..*)?$/i.test(nome) || (home && dentro(ctx, abs, P.join(home, '.ssh')))) {
     return resultado('negar', 'segredo', 'Certificados e segredos nunca são acessados.', { caminho: abs });
   }
+  // Acervo do escritório: somente leitura (o caminho já passou por realpath em normalizar).
+  const acervo = ctx.acervoDir && normalizar(ctx, ctx.acervoDir, '/');
+  if (acervo && dentro(ctx, abs, acervo)) {
+    if (escrita) return resultado('negar', 'acervo', MOTIVO_ACERVO, { caminho: abs });
+    return resultado('permitir', 'acervo', 'Consulta ao acervo do escritório (somente leitura).', { caminho: abs });
+  }
 
   const raiz = ctx.raiz && normalizar(ctx, ctx.raiz, '/');
   const estilo = ctx.estiloDir ? normalizar(ctx, ctx.estiloDir, '/') : raiz && P.join(raiz, 'ESTILO');
@@ -322,6 +329,34 @@ function lacunaEmPeca(ctx, nome, ti, cwd) {
   return resultado('negar', 'peca-com-lacuna', `A peça tem marcadores de lacuna (${achados.slice(0, 5).join('; ')}). Não grave: busque o dado nas fontes do caso e, se faltar dado ou decisão, pare e pergunte ao advogado antes de redigir.`, { escrita: true });
 }
 
+/**
+ * Atalho (symlink) cujo caminho escrito está no acervo mas o destino real está fora: não vira
+ * leitura liberada (pede cartão) e escrita é negada. Sem realpath não há diferença possível.
+ */
+function atalhoDoAcervo(ctx, c, base, abs, escrita) {
+  if (!ctx.acervoDir || !ctx.realpath) return null;
+  const semReal = { ...ctx, realpath: undefined };
+  const literal = normalizar(semReal, c, base);
+  const acervoReal = normalizar(ctx, ctx.acervoDir, '/');
+  const noAcervo = dentro(ctx, literal, normalizar(semReal, ctx.acervoDir, '/')) || dentro(ctx, literal, acervoReal);
+  if (!noAcervo || dentro(ctx, abs, acervoReal)) return null;
+  if (escrita) return resultado('negar', 'acervo', MOTIVO_ACERVO, { caminho: abs });
+  return resultado('perguntar', 'acervo-atalho', 'Atalho no acervo que aponta para fora dele.', { caminho: abs, nestaConversa: false });
+}
+
+/** O comando cita o acervo (como configurado, normalizado ou com a outra barra; no Windows sem caixa)? */
+function mencionaAcervo(ctx, cmd) {
+  if (!ctx.acervoDir || !cmd) return false;
+  const win = (ctx.plataforma || process.platform) === 'win32';
+  const formas = new Set([String(ctx.acervoDir), normalizar({ ...ctx, realpath: undefined }, ctx.acervoDir, '/'), normalizar(ctx, ctx.acervoDir, '/')]);
+  for (const f of [...formas]) {
+    formas.add(f.replace(/\\/g, '/'));
+    formas.add(f.replace(/\//g, '\\'));
+  }
+  const alvo = win ? cmd.toLowerCase() : cmd;
+  return [...formas].some((f) => f.length > 1 && alvo.includes(win ? f.toLowerCase() : f));
+}
+
 function classificarNormal(ctx, toolName, input, { cwd } = {}) {
   const nome = String(toolName || '');
   const ti = input && typeof input === 'object' ? input : {};
@@ -337,7 +372,8 @@ function classificarNormal(ctx, toolName, input, { cwd } = {}) {
     const cands = candidatosDeCaminho(nome, ti, cwd || ctx.casoDir);
     let pior = null;
     for (const c of cands) {
-      const r = classificarCaminho(ctx, normalizar(ctx, c, cwd || ctx.casoDir), escrita);
+      const abs = normalizar(ctx, c, cwd || ctx.casoDir);
+      const r = atalhoDoAcervo(ctx, c, cwd || ctx.casoDir, abs, escrita) || classificarCaminho(ctx, abs, escrita);
       if (!pior || PRIORIDADE[r.acao] > PRIORIDADE[pior.acao]) pior = r;
     }
     if (pior && pior.tipo === 'memoria-do-assistente' && escrita) {
@@ -355,6 +391,7 @@ function classificarNormal(ctx, toolName, input, { cwd } = {}) {
   if (nome === 'Bash' || nome === 'PowerShell') {
     const cmd = typeof ti.command === 'string' ? ti.command : '';
     if (ctx.dataDir && cmd.includes(ctx.dataDir)) return resultado('negar', 'sistema', 'A pasta interna do WrapAdv não é acessível ao Claude.');
+    if (mencionaAcervo(ctx, cmd)) return resultado('negar', 'acervo', `${MOTIVO_ACERVO} Comandos não podem citar o acervo; use as ferramentas de leitura.`);
     return resultado('perguntar', 'bash', 'Comando no seu computador.', { nestaConversa: false });
   }
   if (nome === 'WebFetch' || nome === 'WebSearch') {
@@ -374,7 +411,7 @@ function decisaoParaHook(cls) {
   const mapa = { negar: 'deny', perguntar: 'ask', permitir: 'allow' };
   const decisao = mapa[cls.acao];
   if (!decisao) return null;
-  const rotulo = { 'outro-caso': 'outro caso', honorarios: 'honorários', incluido: 'caso incluído nesta conversa', 'peca-com-lacuna': 'peça com lacuna' }[cls.tipo] || cls.tipo;
+  const rotulo = { 'outro-caso': 'outro caso', honorarios: 'honorários', incluido: 'caso incluído nesta conversa', 'peca-com-lacuna': 'peça com lacuna', 'acervo-atalho': 'atalho no acervo' }[cls.tipo] || cls.tipo;
   const nomeCaso = cls.caso && cls.caso.titulo ? `: ${cls.caso.titulo}` : '';
   return { permissionDecision: decisao, permissionDecisionReason: `WrapAdv (${rotulo}${nomeCaso}) — ${cls.motivo}` };
 }
@@ -405,6 +442,7 @@ function contextoDeEnv(env, fsLike, plataforma = process.platform) {
     estiloDir: env.WRAPADV_ESTILO || null,
     mod: env.WRAPADV_MOD === '1',
     dataDir: env.WRAPADV_HOME || null,
+    acervoDir: env.WRAPADV_ACERVO || null,
     home: env.HOME || env.USERPROFILE || null,
     casos,
     incluidos: (Array.isArray(incluidos.casos) ? incluidos.casos : []).map((c) => c && c.caminho).filter(Boolean),
