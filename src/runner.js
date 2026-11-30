@@ -22,6 +22,7 @@ const { lerIncluidos, incluirCaso, removerCaso } = require('./escritorio/incluid
 const { resolverMencoes, anexoDoPrompt } = require('./escritorio/mencoes');
 const { montarContexto } = require('./escritorio/contexto');
 const { CONTEXTO_DEMO } = require('./escritorio/demo-varredura');
+const { modInstalado } = require('./integracoes/mod');
 
 const MCP_SCRIPT = path.join(__dirname, '..', 'bin', 'permission-mcp.js');
 const STDERR_TAIL = 4000;
@@ -220,7 +221,7 @@ class RunManager {
     return {
       plataforma: this.plataforma, demo: Boolean(caso.demo),
       raiz, casoDir: caso.caminho, fichaDir: caso.fichaDir || null, estiloDir: path.join(raiz, 'ESTILO'),
-      dataDir: this.store.dataDir, home: os.homedir(), casos: indice.casos,
+      dataDir: this.store.dataDir, home: os.homedir(), casos: indice.casos, mod: !caso.demo && modInstalado(this.env || process.env),
       incluidos: lerIncluidos(this.incluidosFile(tarefa)).map((c) => c.caminho),
       realpath: (p) => fs.realpathSync(p),
     };
@@ -253,7 +254,7 @@ class RunManager {
       casosAdotadosFora: indice.casos.filter((c) => c.foraDaRaiz).map((c) => c.caminho),
       indicePath: this.store.indiceFile, incluidosPath, dataDir: this.store.dataDir,
       url: this.getBaseUrl(), token: run ? run.token : '', runId: run ? run.id : '', plataforma: this.plataforma,
-      comSinal: !terminal, realpath: (p) => fs.realpathSync(p), demo,
+      comSinal: !terminal, realpath: (p) => fs.realpathSync(p), demo, mod: !demo && modInstalado(this.env || process.env),
     });
     const settingsPath = path.join(dir, terminal ? 'settings-terminal.json' : 'settings.json');
     writeJsonAtomic(settingsPath, settings);

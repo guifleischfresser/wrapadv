@@ -53,7 +53,7 @@ function comandoDeHook(script, { plataforma = process.platform, node = process.e
 function gerarSettings({
   modo, raiz, casoDir, fichaDir, estiloDir, casosAdotadosFora = [], indicePath, incluidosPath, dataDir,
   url, token, runId, plataforma = process.platform, node = process.execPath, comSinal = true,
-  scripts = {}, realpath, demo = false,
+  scripts = {}, realpath, demo = false, mod = false,
 }) {
   const def = definicaoDoModo(modo);
   const rule = (ferr, abs, sufixo = '/**') => `${ferr}(${caminhoDeRegra(abs, plataforma)}${sufixo})`;
@@ -67,6 +67,8 @@ function gerarSettings({
   const allow = [rule('Read', C), 'Glob', 'Grep'];
   if (F) allow.push(rule('Read', F));
   if (E) allow.push(rule('Read', E));
+  // Assistente jurídico: lê a própria memória e a biblioteca (WIKI) sem cartão.
+  if (mod && !demo) allow.push(rule('Read', `${R}/MEMORIA`), rule('Read', `${R}/WIKI`));
 
   const ask = ['mcp__*'];
   // Honorários de qualquer caso (inclusive o próprio e os incluídos): sempre cartão.
@@ -134,6 +136,8 @@ function gerarSettings({
   if (F) env.WRAPADV_FICHA = F;
   if (E) env.WRAPADV_ESTILO = E;
   if (demo) env.WRAPADV_DEMO = '1';
+  // Assistente jurídico (mod): o escritório e o layout vêm só por esta sessão; o config.json dele não muda.
+  if (mod && !demo) Object.assign(env, { WRAPADV_MOD: '1', ADVOGADO_ESCRITORIO: R, ADVOGADO_LAYOUT: 'wrapadv' });
 
   return { cleanupPeriodDays: 30, permissions: { allow, ask, deny }, hooks, env };
 }

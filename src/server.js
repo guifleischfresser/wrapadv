@@ -14,6 +14,11 @@ const { Store, defaultDataDir, writeJsonAtomic, readJson } = require('./store');
 const { RunManager } = require('./runner');
 const { resolveClaudeBin, which } = require('./which');
 const { verificarCli } = require('./cli-status');
+const datajud = require('./integracoes/datajud');
+const jusbrasil = require('./integracoes/jusbrasil');
+const { lerCredenciais, salvarCredenciais, visaoPublica } = require('./integracoes/credenciais');
+const { montarMarkdown, gravarMovimentacoes, ARQUIVO: ARQUIVO_MOVIMENTACOES } = require('./integracoes/movimentacoes');
+const { modInstalado, pastaClaude } = require('./integracoes/mod');
 const { abrirTerminal: abrirTerminalReal } = require('./terminal');
 const { MODOS, MODO_PADRAO_DE_FABRICA, listarModos, resolverModo, modoValido } = require('./permissoes/modos');
 const { AREAS, areaPorId } = require('./escritorio/areas');
@@ -121,7 +126,7 @@ function validarClaudeBin(valor, env) {
 
 function createApp({
   dataDir = defaultDataDir(), host = '127.0.0.1', log = () => {}, env = process.env, storeDebounceMs, sinalTimeoutMs,
-  abrirTerminal = abrirTerminalReal, plataforma = process.platform,
+  abrirTerminal = abrirTerminalReal, plataforma = process.platform, fetchExterno = globalThis.fetch,
 } = {}) {
   const store = new Store({ dataDir, debounceMs: storeDebounceMs });
   const token = crypto.randomBytes(24).toString('hex');
@@ -263,13 +268,13 @@ function createApp({
       raiz: { definida: Boolean(cfg.raiz), caminho: cfg.raiz, sugerida: path.join(os.homedir(), 'WrapAdv'), existe: Boolean(cfg.raiz && ehDir(cfg.raiz)), nuvem: detectarNuvem(cfg.raiz || '') },
       modoPadrao, modos: listarModos(), demo: demoView(),
       avisoTreinamento: { ...AVISO_TREINAMENTO, visto: cfg.avisoTreinamentoVisto },
-      mod: { detectado: fs.existsSync(path.join(os.homedir(), '.claude', 'advogado', 'config.json')), escritorio: escritorioDoMod() },
+      mod: { detectado: modInstalado(env), escritorio: escritorioDoMod(), integrado: modInstalado(env) },
     };
   }
 
   /** Pasta ESCRITORIO do mod (config.json do assistente jurídico), se existir; senão ~/ESCRITORIO. */
   function escritorioDoMod() {
-    const cfg = readJson(path.join(os.homedir(), '.claude', 'advogado', 'config.json'), null);
+    const cfg = readJson(path.join(pastaClaude(env), 'advogado', 'config.json'), null);
     const candidatos = [cfg && typeof cfg.escritorio === 'string' ? cfg.escritorio : null, path.join(os.homedir(), 'ESCRITORIO')].filter(Boolean);
     return candidatos.find(ehDir) || null;
   }
@@ -314,8 +319,55 @@ function createApp({
 
   const STATUS_DO_ERRO_DEMO = { permissao: 403, 'nao-encontrada': 404 };
 
+  /** Erros das integrações viram resposta com a mensagem em português (nunca com a chave). */
+  const erroDeIntegracao = (err) => (err instanceof datajud.ErroDatajud || err instanceof jusbrasil.ErroJusbrasil
+    ? Object.assign(new HttpError(err.status || 424, err.message), { codigo: err.codigo })
+    : err);
+
+  /** Consulta a fonte escolhida e grava MOVIMENTACOES.md no caso. Só roda no clique do advogado. */
+  async function buscarMovimentacoes(caso, body) {
+    const fonte = body.fonte === 'jusbrasil' ? 'jusbrasil' : (body.fonte === 'datajud' || body.fonte === undefined ? 'datajud' : null);
+    if (!fonte) throw new HttpError(400, 'Fonte inválida (use datajud ou jusbrasil).');
+    const numero = typeof body.numero === 'string' && body.numero.trim() ? body.numero : caso.numeroCnj;
+    if (!numero) throw new HttpError(400, 'Este caso não tem número de processo. Preencha o número CNJ no caso primeiro.');
+    const cred = lerCredenciais(dataDir, env);
+    let r;
+    try {
+      r = fonte === 'datajud'
+        ? await datajud.consultarProcesso({ numero, alias: typeof body.tribunal === 'string' && body.tribunal.trim() ? body.tribunal.trim() : undefined, chave: cred.datajud.chave, fetch: fetchExterno })
+        : await jusbrasil.consultarProcesso({ numero, token: cred.jusbrasil.token, base: cred.jusbrasil.base || undefined, fetch: fetchExterno });
+    } catch (err) {
+      store.log('integracao_falhou', { fonte, casoId: caso.id, codigo: err.codigo || null });
+      throw erroDeIntegracao(err);
+    }
+    const md = montarMarkdown({ fonte, numero: String(numero), processos: r.processos });
+    gravarMovimentacoes(caso.caminho, md);
+    const total = r.processos.reduce((n, p) => n + p.movimentos.length, 0);
+    // Registro local do que saiu da máquina: só a fonte e o caso (o número fica no caso.json).
+    store.log('integracao_consulta', { fonte, casoId: caso.id, registros: r.processos.length, movimentacoes: total });
+    return { fonte, arquivo: ARQUIVO_MOVIMENTACOES, registros: r.processos.length, movimentacoes: total, tribunal: r.tribunal || null, ultima: (r.processos[0] && r.processos[0].movimentos[0]) || null };
+  }
+
   // [método, regex, handler(req, res, params, url)]
   const routes = [
+    ['GET', /^\/api\/integracoes$/, (req, res) => sendJson(res, 200, visaoPublica(lerCredenciais(dataDir, env)))],
+    ['PUT', /^\/api\/integracoes$/, async (req, res) => {
+      const body = await readBody(req);
+      try { salvarCredenciais(dataDir, body); } catch (err) { throw erroDeDominio(err); }
+      store.log('integracoes_alteradas', { datajud: Boolean(body.datajud), jusbrasil: Boolean(body.jusbrasil) });
+      sendJson(res, 200, visaoPublica(lerCredenciais(dataDir, env)));
+    }],
+    ['POST', /^\/api\/integracoes\/datajud\/testar$/, async (req, res) => {
+      exigirModoAdvogado();
+      try { await datajud.testarChave({ chave: lerCredenciais(dataDir, env).datajud.chave, fetch: fetchExterno }); } catch (err) { throw erroDeIntegracao(err); }
+      sendJson(res, 200, { ok: true });
+    }],
+    ['POST', /^\/api\/casos\/([\w-]+)\/movimentacoes$/, async (req, res, [id]) => {
+      exigirModoAdvogado();
+      const caso = requireCaso(id);
+      const body = await readBody(req);
+      sendJson(res, 200, await buscarMovimentacoes(caso, body));
+    }],
     ['GET', /^\/api\/status$/, async (req, res, _p, url) => sendJson(res, 200, await statusView(url.searchParams.get('cli') !== '0'))],
 
     ['GET', /^\/api\/config$/, (req, res) => {

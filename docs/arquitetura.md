@@ -27,6 +27,8 @@ src/server.js ── índice/varredura (src/escritorio/) ── disco do advogad
 
 - A política mora num único módulo (`politica.js`), usado pelo gerador do settings, pelos hooks e pelo servidor, com testes POSIX e Windows (`path.win32`).
 - `incluidos.json` só é gravado pelo servidor, por ação do advogado (botão, chip `@caso` ou "Permitir nesta conversa"). Texto solto só gera sugestão.
+- Assistente jurídico (mod): detectado por `advogado/config.json` na pasta do CLI (`src/integracoes/mod.js`). Com ele, o settings da sessão leva `ADVOGADO_ESCRITORIO`, `ADVOGADO_LAYOUT=wrapadv` e `WRAPADV_MOD=1`; os hooks e skills do mod já carregam por `--setting-sources user`. A política deixa `MEMORIA/*.md` e `ESTILO/perfil-de-escrita.md` na regra normal do modo e nega gravação com CPF, CNPJ ou número CNJ. Veja `docs/integracoes.md`.
+- DataJud e Jusbrasil (`src/integracoes/`): só o servidor consulta, no clique do advogado (`POST /api/casos/:id/movimentacoes`), e grava `MOVIMENTACOES.md` no caso. Chaves em `~/.wrapadv/integracoes.json` (0600) ou em variáveis de ambiente; a tela só vê os 4 últimos caracteres.
 - Contexto em camadas: com `--setting-sources user` o CLI só lê o CLAUDE.md do cwd; o app junta raiz, área, cliente e o perfil de escrita em `contexto.md` (`--append-system-prompt-file`).
 
 ## Política de redação
