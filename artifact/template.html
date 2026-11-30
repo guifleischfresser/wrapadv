@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WrapAdv — app do Claude Desktop</title>
+<!-- Gerado por scripts/build-artifact.js a partir de artifact/template.html + artifact/desktop-bridge.js. Não edite o wrapadv-app.html à mão. -->
+<!-- Autossuficiente: sem CDN, sem fonte externa, sem script de outro site. -->
+<style>
+:root {
+  --papel: #fbfaf8; --cinza-100: #f0ede8; --cinza-200: #e5e1da; --cinza-500: #8b867d; --cinza-700: #55514a;
+  --tinta: #26241f; --azul: #2f5d8c; --azul-claro: #e7eff8; --azul-borda: #b9cfe6;
+  --amarelo-fundo: #fbf3dc; --amarelo-borda: #ecd9a0; --amarelo-texto: #6b5313;
+  --vermelho: #a6362b; --vermelho-fundo: #fbe9e6; --vermelho-borda: #efc3bc;
+  --verde: #3f7a52; --verde-fundo: #e6f2ea; --manila: #e9b866;
+  --raio: 14px; --sombra: 0 1px 2px rgba(60,50,30,.05), 0 6px 18px -8px rgba(60,50,30,.12);
+  --ui: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif;
+  --serifa: 'Newsreader', Georgia, serif;
+  --mono: 'JetBrains Mono', Consolas, ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 15px/1.5 var(--ui); }
+header { display: flex; align-items: baseline; gap: 14px; padding: 18px 24px; border-bottom: 1px solid var(--cinza-200); background: #fff; }
+header h1 { font: 600 24px var(--serifa); margin: 0; }
+header h1 em { font-style: italic; color: var(--azul); }
+header .sub { color: var(--cinza-700); font-size: 13px; }
+main { max-width: 1080px; margin: 0 auto; padding: 20px 24px 60px; display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+section { background: #fff; border: 1px solid var(--cinza-200); border-radius: var(--raio); box-shadow: var(--sombra); padding: 16px 18px; animation: sobe .4s both; }
+section:nth-child(2) { animation-delay: .05s; } section:nth-child(3) { animation-delay: .1s; } section:nth-child(4) { animation-delay: .15s; }
+@keyframes sobe { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { section { animation: none; } }
+.largo { grid-column: 1 / -1; }
+h2 { font: 600 18px var(--serifa); margin: 0 0 10px; }
+label { display: block; font-size: 13px; color: var(--cinza-700); margin: 8px 0 2px; }
+input, textarea { width: 100%; font: 14px var(--mono); padding: 7px 9px; border: 1px solid var(--cinza-200); border-radius: 8px; background: var(--papel); color: var(--tinta); }
+textarea { min-height: 220px; resize: vertical; }
+button { font: 600 14px var(--ui); padding: 7px 13px; border-radius: 9px; border: 1px solid var(--azul-borda); background: var(--azul-claro); color: var(--azul); cursor: pointer; margin: 6px 6px 0 0; }
+button.primario { background: var(--azul); color: #fff; border-color: var(--azul); }
+button:disabled { opacity: .5; cursor: default; }
+.aviso { grid-column: 1 / -1; background: var(--vermelho-fundo); border: 1px solid var(--vermelho-borda); color: var(--vermelho); border-radius: var(--raio); padding: 14px 18px; }
+.aviso strong { display: block; font: 600 17px var(--serifa); margin-bottom: 4px; }
+.estado { display: inline-block; font: 500 12px var(--mono); padding: 2px 8px; border-radius: 99px; }
+.ok { background: var(--verde-fundo); color: var(--verde); }
+.nao { background: var(--amarelo-fundo); color: var(--amarelo-texto); border: 1px solid var(--amarelo-borda); }
+.lista { list-style: none; margin: 8px 0 0; padding: 0; max-height: 260px; overflow: auto; border: 1px solid var(--cinza-100); border-radius: 8px; }
+.lista li { padding: 5px 10px; border-bottom: 1px solid var(--cinza-100); cursor: pointer; font-size: 14px; }
+.lista li:hover { background: var(--cinza-100); }
+.lista li.dir::before { content: ''; display: inline-block; width: 12px; height: 9px; margin-right: 8px; background: var(--manila); border-radius: 2px; }
+.caminho { font: 12px var(--mono); color: var(--cinza-500); word-break: break-all; }
+pre { font: 12.5px var(--mono); background: var(--cinza-100); padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; margin: 4px 0 10px; }
+#log { font: 12px var(--mono); color: var(--cinza-700); max-height: 160px; overflow: auto; }
+ol { padding-left: 20px; margin: 6px 0; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wrap<em>Adv</em></h1>
+  <span class="sub">Frente opcional no Claude Desktop — caminho sem travas</span>
+</header>
+<main>
+  <div class="aviso" id="aviso" hidden>
+    <strong>Atenção: neste app não há trava de sigilo nem de somente leitura.</strong>
+    Aqui o Claude Code roda direto na pasta do caso, sem as regras do WrapAdv. Com "Acesso total a este computador",
+    um erro do Claude pode alterar ou apagar arquivos, inclusive do acervo, e dados de clientes podem sair do computador.
+    O WrapAdv normal (<span class="caminho">npm start</span>, 127.0.0.1:3790) continua com as travas de sempre.
+    <div><button id="entendi">Entendi</button></div>
+  </div>
+
+  <section>
+    <h2>Ponte com o computador</h2>
+    <p>Estado: <span id="estadoPonte" class="estado nao">procurando…</span></p>
+    <p class="caminho" id="detalhePonte"></p>
+    <p id="semPonteTexto" hidden>A ponte não apareceu. Isso é normal na prévia do chat, no navegador, no Linux ou
+      sem a permissão. Instale como app e conceda acesso total. Enquanto isso, copie os comandos abaixo.</p>
+    <button id="instalar">Instalar como app</button>
+    <div id="passosInstalar" hidden><ol></ol></div>
+  </section>
+
+  <section>
+    <h2>Configuração</h2>
+    <label for="pastaWrapAdv">Pasta de instalação do WrapAdv (onde está bin/wrapadv.js)</label>
+    <input id="pastaWrapAdv" placeholder="C:\Users\voce\wrapadv">
+    <label for="pastaEscritorio">Pasta do escritório (casos)</label>
+    <input id="pastaEscritorio" placeholder="C:\Users\voce\Escritorio">
+    <label for="pastaAcervo">Pasta do acervo (opcional; aqui é gravável)</label>
+    <input id="pastaAcervo">
+    <label for="claudeBin">Binário do Claude Code (opcional; padrão: claude no PATH)</label>
+    <input id="claudeBin" placeholder="claude">
+    <button class="primario" id="salvar">Salvar</button>
+  </section>
+
+  <section>
+    <h2>WrapAdv local</h2>
+    <p>Servidor: <span id="estadoServidor" class="estado nao">não verificado</span></p>
+    <button id="verificar">Verificar</button>
+    <button class="primario" id="iniciar">Iniciar WrapAdv</button>
+    <button id="abrirNav">Abrir no navegador</button>
+  </section>
+
+  <section>
+    <h2>Comandos para copiar</h2>
+    <div id="comandos"></div>
+  </section>
+
+  <section class="largo">
+    <h2>Pastas</h2>
+    <button id="irEscritorio">Escritório</button>
+    <button id="irAcervo">Acervo</button>
+    <button id="subir">↑ Subir</button>
+    <button class="primario" id="claudeAqui">Abrir Claude Code nesta pasta</button>
+    <p class="caminho" id="pastaAtual"></p>
+    <ul class="lista" id="itens"></ul>
+  </section>
+
+  <section class="largo">
+    <h2>Arquivo</h2>
+    <p class="caminho" id="arquivoAtual">nenhum arquivo aberto</p>
+    <textarea id="conteudo" spellcheck="false"></textarea>
+    <button class="primario" id="gravar">Gravar</button>
+    <button id="resumir" hidden>Resumir com o Claude</button>
+    <pre id="resumo" hidden></pre>
+  </section>
+
+  <section class="largo">
+    <h2>Registro</h2>
+    <div id="log"></div>
+  </section>
+</main>
+<script>
+/* BEGIN desktop-bridge.js */
+/* END desktop-bridge.js */
+</script>
+<script>
+(function () {
+  'use strict';
+  const P = window.WrapAdvPonte;
+  const $ = (id) => document.getElementById(id);
+  const CHAVE = 'wrapadv-artefato-config';
+  const CAMPOS = ['pastaWrapAdv', 'pastaEscritorio', 'pastaAcervo', 'claudeBin'];
+  let det = null, so = 'linux', pasta = '', arquivo = '';
+  let cfg = {};
+  try { cfg = JSON.parse(localStorage.getItem(CHAVE) || '{}'); } catch { cfg = {}; }
+
+  function log(msg) { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString('pt-BR') + '  ' + msg; $('log').prepend(d); }
+  function erro(e) { log('Erro: ' + (e && e.message || e)); }
+  function estado(el, ok, txt) { el.textContent = txt; el.className = 'estado ' + (ok ? 'ok' : 'nao'); }
+
+  function mostrarComandos() {
+    const box = $('comandos'); box.textContent = '';
+    for (const c of P.comandosParaCopiar(so, cfg, pasta || cfg.pastaEscritorio)) {
+      const l = document.createElement('label'); l.textContent = c.rotulo;
+      const pre = document.createElement('pre'); pre.textContent = c.texto;
+      const b = document.createElement('button'); b.textContent = 'Copiar';
+      b.onclick = () => navigator.clipboard && navigator.clipboard.writeText(c.texto).then(() => log('Copiado.'), erro);
+      box.append(l, pre, b);
+    }
+  }
+  function tratar(r) {
+    if (r && r.executado === false && r.comandos && r.comandos.length) log((r.motivo || 'Não executado.') + ' Comando: ' + r.comandos[0]);
+    else if (r && r.motivo) log(r.motivo);
+    return r;
+  }
+
+  async function listar(p) {
+    pasta = p; $('pastaAtual').textContent = p || '(configure a pasta)'; mostrarComandos();
+    const ul = $('itens'); ul.textContent = '';
+    if (!p) return;
+    try {
+      const r = tratar(await P.listarPasta(det, so, p));
+      if (!r.executado) return;
+      for (const it of r.itens) {
+        const li = document.createElement('li'); li.textContent = it.nome; if (it.pasta) li.className = 'dir';
+        li.onclick = () => (it.pasta ? listar(P.juntar(so, p, it.nome)) : abrir(P.juntar(so, p, it.nome)));
+        ul.append(li);
+      }
+    } catch (e) { erro(e); }
+  }
+  async function abrir(f) {
+    try {
+      const r = tratar(await P.lerArquivo(det, f));
+      if (!r.executado) return;
+      arquivo = f; $('arquivoAtual').textContent = f; $('conteudo').value = r.conteudo; $('resumo').hidden = true;
+    } catch (e) { erro(e); }
+  }
+
+  CAMPOS.forEach((k) => { $(k).value = cfg[k] || ''; });
+  if (!localStorage.getItem('wrapadv-artefato-aviso')) $('aviso').hidden = false;
+  $('entendi').onclick = () => { localStorage.setItem('wrapadv-artefato-aviso', '1'); $('aviso').hidden = true; };
+  $('salvar').onclick = () => { CAMPOS.forEach((k) => { cfg[k] = $(k).value.trim(); }); localStorage.setItem(CHAVE, JSON.stringify(cfg)); log('Configuração salva neste app.'); mostrarComandos(); };
+  $('verificar').onclick = async () => {
+    try {
+      const r = tratar(await P.verificarServidor(det, so));
+      if (r.executado) estado($('estadoServidor'), r.rodando, r.rodando ? 'rodando em 127.0.0.1:3790' : 'parado');
+    } catch (e) { erro(e); }
+  };
+  $('iniciar').onclick = async () => {
+    try {
+      const r = tratar(await P.iniciarWrapAdv(det, so, cfg));
+      if (r.jaRodando) log('O WrapAdv já está rodando.');
+      else if (r.executado) { log('WrapAdv iniciado (pode levar alguns segundos).'); setTimeout(() => $('verificar').click(), 2500); }
+    } catch (e) { erro(e); }
+  };
+  $('abrirNav').onclick = async () => { try { tratar(await P.abrirNavegador(det, so)); } catch (e) { erro(e); } };
+  $('irEscritorio').onclick = () => listar(cfg.pastaEscritorio);
+  $('irAcervo').onclick = () => listar(cfg.pastaAcervo);
+  $('subir').onclick = () => { if (pasta) listar(pasta.replace(/[\\/][^\\/]+[\\/]?$/, '') || pasta); };
+  $('claudeAqui').onclick = async () => {
+    try { const r = tratar(await P.abrirClaude(det, so, cfg, pasta)); if (r.executado) log('Claude Code aberto em ' + pasta + ' (sem travas do WrapAdv).'); } catch (e) { erro(e); }
+  };
+  $('gravar').onclick = async () => {
+    if (!arquivo) return log('Abra um arquivo antes de gravar.');
+    try { const r = tratar(await P.gravarArquivo(det, arquivo, $('conteudo').value)); if (r.executado) log('Gravado: ' + arquivo); } catch (e) { erro(e); }
+  };
+  $('instalar').onclick = async () => {
+    const r = await P.instalarComoApp(window);
+    if (r.executado) return log('Pedido de instalação enviado ao Claude.');
+    if (r.erro) log('Erro: ' + r.erro);
+    const ol = $('passosInstalar').querySelector('ol'); ol.textContent = '';
+    r.passos.forEach((t) => { const li = document.createElement('li'); li.textContent = t; ol.append(li); });
+    $('passosInstalar').hidden = false;
+  };
+  // window.claude.complete (API de texto de artefatos): só resume o que já foi lido.
+  if (window.claude && typeof window.claude.complete === 'function') {
+    $('resumir').hidden = false;
+    $('resumir').onclick = async () => {
+      try { const t = await window.claude.complete('Resuma em português, em tópicos curtos:\n\n' + $('conteudo').value.slice(0, 20000)); $('resumo').textContent = t; $('resumo').hidden = false; } catch (e) { erro(e); }
+    };
+  }
+
+  (async () => {
+    try { det = await P.detectarPonte(window); } catch (e) { det = null; erro(e); }
+    so = P.detectarSO(det && det.ponte, navigator);
+    if (det) {
+      const c = Object.keys(det.cap).filter((k) => det.cap[k]).join(', ');
+      estado($('estadoPonte'), true, 'disponível');
+      $('detalhePonte').textContent = 'Origem: ' + det.origem + ' (não oficial) · funções: ' + c + ' · sistema: ' + so;
+      log('Ponte detectada: ' + det.origem + '.');
+    } else {
+      estado($('estadoPonte'), false, 'indisponível');
+      $('semPonteTexto').hidden = false;
+      log('Ponte indisponível: instale como app e conceda acesso total.');
+    }
+    mostrarComandos();
+  })();
+})();
+</script>
+</body>
+</html>
