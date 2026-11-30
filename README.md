@@ -4,6 +4,8 @@ App local para o advogado organizar clientes e casos em pastas reais e trabalhar
 
 > **Quer testar sem ser advogado?** Use o [modo demo](docs/demo.md): as subpastas de uma pasta sua viram casos fictícios, e o WrapAdv nunca grava nelas.
 
+> **Opcional:** [app artefato do Claude Desktop](docs/app-artefato.md), uma frente beta **sem travas** (nem sigilo nem acervo somente leitura). O app local continua com todas as travas.
+
 ## Requisitos
 
 - Windows 11 (alvo principal), com Node.js 20 ou mais novo (LTS). Os testes também rodam em macOS e Linux.
