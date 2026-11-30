@@ -353,8 +353,18 @@ function mencionaAcervo(ctx, cmd) {
     formas.add(f.replace(/\\/g, '/'));
     formas.add(f.replace(/\//g, '\\'));
   }
-  const alvo = win ? cmd.toLowerCase() : cmd;
-  return [...formas].some((f) => f.length > 1 && alvo.includes(win ? f.toLowerCase() : f));
+  // macOS grava nomes em NFD; o advogado digita em NFC. Compara nas duas formas.
+  for (const f of [...formas]) {
+    formas.add(f.normalize('NFC'));
+    formas.add(f.normalize('NFD'));
+  }
+  const base = String(cmd);
+  const alvos = [base, base.normalize('NFC'), base.normalize('NFD')].map((a) => (win ? a.toLowerCase() : a));
+  return [...formas].some((f) => {
+    if (f.length <= 1) return false;
+    const g = win ? f.toLowerCase() : f;
+    return alvos.some((a) => a.includes(g));
+  });
 }
 
 function classificarNormal(ctx, toolName, input, { cwd } = {}) {

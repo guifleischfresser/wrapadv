@@ -235,7 +235,7 @@ test('validarAcervo: absoluto, existente, não raiz do disco, sem sobrepor escri
   const real = fs.realpathSync(acervo);
   assert.equal(validarAcervo(`  "${acervo}"  `, { escritorios: [esc], dataDir: path.join(base, 'dados') }), real);
   assert.throws(() => validarAcervo('relativo/acervo'), /caminho absoluto/);
-  assert.throws(() => validarAcervo('/'), /raiz do disco/);
+  assert.throws(() => validarAcervo('/', { plataforma: 'posix' }), /raiz do disco/);
   assert.throws(() => validarAcervo(path.join(base, 'nao-existe')), /não existe/);
   assert.throws(() => validarAcervo(''), /Informe/);
   for (const e of [acervo, path.join(acervo, 'sub'), base]) assert.throws(() => validarAcervo(acervo, { escritorios: [e] }), /escritório/, e);
@@ -254,9 +254,9 @@ test('validarAcervo: absoluto, existente, não raiz do disco, sem sobrepor escri
 });
 
 test('acervoConfigurado: WRAPADV_ACERVO prevalece sobre config.json; vazio cai para o config', () => {
-  assert.deepEqual(acervoConfigurado({ config: { acervoRaiz: '/a' }, env: { WRAPADV_ACERVO: '/b' } }), { caminho: '/b', forcadoPorAmbiente: true });
-  assert.deepEqual(acervoConfigurado({ config: { acervoRaiz: '/a' }, env: { WRAPADV_ACERVO: '  ' } }), { caminho: '/a', forcadoPorAmbiente: false });
-  assert.deepEqual(acervoConfigurado({ config: {}, env: {} }), { caminho: null, forcadoPorAmbiente: false });
+  assert.deepEqual(acervoConfigurado({ config: { acervoRaiz: '/a' }, env: { WRAPADV_ACERVO: '/b' }, plataforma: 'posix' }), { caminho: '/b', forcadoPorAmbiente: true });
+  assert.deepEqual(acervoConfigurado({ config: { acervoRaiz: '/a' }, env: { WRAPADV_ACERVO: '  ' }, plataforma: 'posix' }), { caminho: '/a', forcadoPorAmbiente: false });
+  assert.deepEqual(acervoConfigurado({ config: {}, env: {}, plataforma: 'posix' }), { caminho: null, forcadoPorAmbiente: false });
 });
 
 test('store persiste e limpa acervoRaiz', (t) => {
@@ -318,8 +318,10 @@ test('API: salva caminho válido, expõe em status/config, recusa inválidos e l
   assert.deepEqual([st.caminho, st.existe, st.forcadoPorAmbiente], [s.acervoReal, true, false]);
   assert.equal((await s.req('GET', '/api/config')).json.acervo.caminho, s.acervoReal);
 
+  // No Windows '/' não é absoluto win32; a raiz real do disco vem de process.cwd().
   const recusas = {
-    '/': /raiz do disco/,
+    '/': process.platform === 'win32' ? /absoluto/ : /raiz do disco/,
+    [path.parse(process.cwd()).root]: /raiz do disco/,
     [path.join(s.acervo, 'nao-existe')]: /não existe/,
     'relativo/x': /absoluto/,
     [s.raiz]: /escritório/,
