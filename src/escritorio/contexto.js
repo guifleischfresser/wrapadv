@@ -24,10 +24,23 @@ function niveisAcima(raiz, casoDir) {
   return out;
 }
 
+/** Aviso do acervo somente leitura (só entra quando há acervo nesta sessão). */
+function avisoAcervo(acervoDir) {
+  return [
+    '# Acervo do escritório (somente leitura)',
+    '',
+    `Existe uma pasta de acervo, com casos antigos do escritório, em: ${acervoDir}`,
+    'Consulte-a (Read, Glob, Grep) quando o advogado pedir.',
+    'É proibido gravar, editar, mover, apagar, renomear ou criar qualquer arquivo ou pasta lá, inclusive caso.json. Não use comandos (Bash/PowerShell) que citem esse caminho.',
+    'O que for produzido a partir do acervo fica na pasta do caso aberto.',
+  ].join('\n');
+}
+
 /** @returns {string} texto do contexto; a política de redação entra sempre, mesmo em caso antigo ou adotado */
-function montarContexto({ raiz, casoDir }) {
-  if (!raiz) return `${POLITICA_REDACAO}\n`;
+function montarContexto({ raiz, casoDir, acervoDir = null }) {
   const blocos = [POLITICA_REDACAO];
+  if (acervoDir) blocos.push(avisoAcervo(acervoDir));
+  if (!raiz) return `${blocos.join('\n\n---\n\n')}\n`;
   for (const dir of niveisAcima(raiz, casoDir)) {
     const txt = ler(path.join(dir, 'CLAUDE.md'));
     if (txt && txt.trim()) {

@@ -90,9 +90,10 @@ function isAlive(pid) {
 
 /**
  * @param {object} t contexto do node:test
- * @param {{ env?: object, appOpts?: object }} [o]
+ * @param {{ env?: object, appOpts?: object, modoPadrao?: string }} [o] modoPadrao: grava no config
+ *   antes de abrir a conversa (testes de cartão usam 'perguntar'; a fábrica é 'automatico').
  */
-async function setup(t, { env = {}, appOpts = {} } = {}) {
+async function setup(t, { env = {}, appOpts = {}, modoPadrao } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'wrapadv ação '));
   const dataDir = path.join(base, 'dados');
   const raiz = path.join(base, 'Escritório');
@@ -107,6 +108,7 @@ async function setup(t, { env = {}, appOpts = {} } = {}) {
   });
   const ok = (r, msg) => { if (r.status !== 200) throw new Error(`${msg}: ${r.status} ${r.text}`); return r.json; };
   ok(await request(app, 'POST', '/api/raiz', { body: { acao: 'criar', caminho: raiz } }), 'raiz');
+  if (modoPadrao) ok(await request(app, 'PUT', '/api/config', { body: { modoPadrao } }), 'modoPadrao');
   const fulano = ok(await request(app, 'POST', '/api/clientes', { body: { tipo: 'PF', nome: 'Fulano de Tal', documento: '123.456.789-09', areas: ['trabalhista'] } }), 'cliente');
   const beltrano = ok(await request(app, 'POST', '/api/clientes', { body: { tipo: 'PF', nome: 'Beltrano da Silva', areas: ['trabalhista'] } }), 'cliente 2');
   const casoA = ok(await request(app, 'POST', '/api/casos', { body: { clienteId: fulano.id, area: 'trabalhista', assunto: 'Horas extras', titulo: 'Horas extras Fulano x Acme', numeroCnj: cnjValido() } }), 'caso A');

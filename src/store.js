@@ -63,7 +63,7 @@ class Store {
     this.debounceMs = debounceMs;
     const cfg = readJson(this.configFile, null);
     this.config = {
-      versao: 1, raiz: null, modoPadrao: null, claudeBin: '', adotados: [], ignorados: [], avisoTreinamentoVisto: false, modoDemo: false, demoRaiz: null,
+      versao: 1, raiz: null, modoPadrao: null, claudeBin: '', adotados: [], ignorados: [], avisoTreinamentoVisto: false, modoDemo: false, demoRaiz: null, acervoRaiz: null,
       ...(cfg && typeof cfg === 'object' ? cfg : {}),
     };
     this.tarefas = new Map(); // tarefaId -> { tarefa, entries }
@@ -87,6 +87,8 @@ class Store {
       this.config.modoPadrao = patch.modoPadrao;
     }
     for (const k of ['raiz', 'claudeBin', 'demoRaiz']) if (typeof patch[k] === 'string') this.config[k] = patch[k];
+    // Acervo: caminho validado pelo servidor; '' ou null desliga.
+    if (patch.acervoRaiz !== undefined) this.config.acervoRaiz = typeof patch.acervoRaiz === 'string' && patch.acervoRaiz ? patch.acervoRaiz : null;
     if (typeof patch.modoDemo === 'boolean') this.config.modoDemo = patch.modoDemo;
     for (const k of ['adotados', 'ignorados']) if (Array.isArray(patch[k])) this.config[k] = patch[k].filter((x) => typeof x === 'string');
     if (typeof patch.avisoTreinamentoVisto === 'boolean') this.config.avisoTreinamentoVisto = patch.avisoTreinamentoVisto;

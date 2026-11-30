@@ -9,7 +9,11 @@ const MODOS = Object.freeze({
   automatico: Object.freeze({ cli: 'auto', initEsperado: 'auto', askEmPecas: false, rotulo: 'Automático (avançado)', aviso: true }),
 });
 
-const MODO_PADRAO_DE_FABRICA = 'perguntar';
+// Pedido do usuário: sessões em --permission-mode auto por padrão. A trava do acervo,
+// originais, honorários e outros casos continua valendo (settings deny + hook).
+const MODO_PADRAO_DE_FABRICA = 'automatico';
+// O demo não segue a fábrica: é sempre "Perguntar antes de alterar".
+const MODO_DO_DEMO = 'perguntar';
 
 function modoValido(chave) {
   return typeof chave === 'string' && Object.prototype.hasOwnProperty.call(MODOS, chave);
@@ -38,4 +42,4 @@ function listarModos() {
   return Object.entries(MODOS).map(([chave, m]) => ({ chave, rotulo: m.rotulo, aviso: Boolean(m.aviso) }));
 }
 
-module.exports = { MODOS, MODO_PADRAO_DE_FABRICA, modoValido, definicaoDoModo, resolverModo, listarModos };
+module.exports = { MODOS, MODO_PADRAO_DE_FABRICA, MODO_DO_DEMO, modoValido, definicaoDoModo, resolverModo, listarModos };

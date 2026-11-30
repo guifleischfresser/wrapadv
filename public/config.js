@@ -6,10 +6,10 @@
   var T = WA.telas = WA.telas || {};
 
   var DESCRICAO_MODO = {
-    perguntar: 'O Claude pede a sua permissão antes de gravar ou editar qualquer peça. É o padrão e o mais seguro.',
+    perguntar: 'O Claude pede a sua permissão antes de gravar ou editar qualquer peça. É o mais cauteloso.',
     aceitarEdicoes: 'Edições nas peças passam sem perguntar. O resto (outros casos, honorários, conectores) continua pedindo.',
     planejar: 'O Claude só propõe um plano e espera a sua aprovação. Nada é gravado.',
-    automatico: 'O Claude decide sozinho o que fazer, sem perguntar a cada passo.',
+    automatico: 'O Claude decide sozinho o que fazer, sem perguntar a cada passo. É o padrão. Originais, honorários, outros casos, conectores e o acervo continuam travados.',
   };
   var AVISO_AUTOMATICO = 'No modo Automático o Claude faz alterações sem perguntar a cada uma. Use só se você acompanha a conversa. Originais, honorários, outros casos e conectores continuam protegidos.';
   var AVISO_TREINAMENTO = 'Recomendamos desligar o uso dos seus dados para treinamento na sua conta Claude (claude.ai → Configurações → Privacidade).';
@@ -268,6 +268,30 @@
       s3.appendChild(ac3);
       if (!demo.ativo) add(s3, 'Pasta raiz');
 
+      // Acervo (somente leitura)
+      var acervo = st.acervo;
+      var sA = secao('acervo', 'Acervo', 'Pasta com os casos antigos do escritório, fora da pasta raiz. O Claude pode consultá-la quando você pedir, mas é só consulta: nada é gravado, movido ou apagado lá — nem caso.json. Os casos do acervo não são catalogados.');
+      sA.appendChild(linha('Pasta', acervo.caminho || acervo.configurado || 'Não definida', true));
+      if (acervo.erro) sA.appendChild(WA.faixa('amarelo', 'Acervo desligado', acervo.erro));
+      if (acervo.forcadoPorAmbiente) {
+        sA.appendChild(WA.faixa('info', 'Forçado por WRAPADV_ACERVO', 'Para mudar ou remover aqui, feche o app, tire a variável de ambiente e abra de novo.'));
+      } else {
+        var campoAcervo = el('input', { class: 'campo mono', value: acervo.configurado || '', placeholder: 'Caminho absoluto, ex.: C:\\Users\\voce\\Acervo ou /home/voce/acervo', 'aria-label': 'Caminho da pasta do acervo' });
+        var rowA = el('div');
+        rowA.style.cssText = 'display:flex;gap:10px;margin:14px 0 4px';
+        rowA.appendChild(campoAcervo);
+        rowA.appendChild(WA.botao('Salvar', 'btn-pequeno', function () {
+          WA.put('/api/config', { acervoRaiz: campoAcervo.value.trim() }).then(function () { WA.toast('Acervo salvo (somente leitura).'); return WA.recarregar(); }).catch(WA.erro);
+        }));
+        if (acervo.configurado) {
+          rowA.appendChild(WA.botao('Remover', 'btn-pequeno', function () {
+            WA.put('/api/config', { acervoRaiz: null }).then(function () { WA.toast('Acervo removido. Nada foi apagado da pasta.'); return WA.recarregar(); }).catch(WA.erro);
+          }));
+        }
+        sA.appendChild(rowA);
+      }
+      if (!demo.ativo) add(sA, 'Acervo');
+
       // Claude Code
       var s4 = secao('claude', 'Claude Code', 'É o programa que o WrapAdv usa para conversar com o Claude dentro de cada caso.');
       var cli = st.cli;
@@ -301,7 +325,7 @@
         b.appendChild(el('span', 'bolinha'));
         var d = el('div');
         var forte = el('strong', { text: m.rotulo });
-        if (m.chave === 'perguntar') forte.appendChild(el('span', { class: 'chip chip-azul', text: 'padrão de fábrica' }));
+        if (m.chave === 'automatico') forte.appendChild(el('span', { class: 'chip chip-azul', text: 'padrão de fábrica' }));
         if (forte.lastChild !== forte.firstChild) forte.lastChild.style.marginLeft = '10px';
         d.appendChild(forte);
         d.appendChild(el('span', { text: DESCRICAO_MODO[m.chave] || '' }));

@@ -7,7 +7,7 @@ navegador (public/, 127.0.0.1)
 src/server.js ── índice/varredura (src/escritorio/) ── disco do advogado (fonte da verdade)
    │
    ├─ por mensagem: src/runner.js
-   │     1. resolve o modo (src/permissoes/modos.js: caso → config → "perguntar")
+   │     1. resolve o modo (src/permissoes/modos.js: caso → config → "automatico" = --permission-mode auto; demo sempre "perguntar")
    │     2. gera e VALIDA ~/.wrapadv/sessoes/<caso>/<conversa>/settings.json (src/permissoes/settings.js)
    │        deny dos originais (todos os modos) · ask em pecas/ só no "perguntar" · ask mcp__* · hooks
    │     3. inclui casos pedidos por @caso/botão em incluidos.json ANTES do turno
@@ -43,6 +43,10 @@ Antes de redigir uma peça, o Claude busca os dados no próprio caso (outro caso
 | `classificar()` em `politica.js` | Barreira determinística: nega `Write`/`Edit` em `pecas/` do caso aberto com marcador de lacuna (`acharMarcadores`), no hook e no servidor dos cartões |
 
 Limites: a parte de buscar e perguntar é instrução ao modelo, não uma trava. A barreira só vê texto gravado em `pecas/` pelas ferramentas de escrita. Ela não vê o texto da conversa nem o `.docx` gerado por comando, que passa pelo cartão do advogado, e reconhece só marcadores conhecidos. A lista é conservadora para não barrar texto jurídico, como "art. 5º, XXX".
+
+## Acervo somente leitura
+
+Pasta antiga de clientes fora da raiz, só para consulta. `src/escritorio/acervo.js` resolve o caminho efetivo (`WRAPADV_ACERVO` → `acervoRaiz` do `config.json` → sem acervo) e o valida: absoluto, existente, não a raiz do disco, sem sobrepor a pasta do escritório nem a de dados. Fora do demo, o runner passa o acervo em `--add-dir` e avisa no `contexto.md` que é proibido gravar lá. O settings libera `Read(<acervo>/**)`, nega `Edit/Write/MultiEdit/NotebookEdit` na pasta e em `/**`, põe `WRAPADV_ACERVO` no `env` e liga o guarda de `Bash|PowerShell`. O validador exige tudo isso quando o `env` tem o acervo. Em `politica.js`, depois da pasta de dados e dos segredos, caminho real (após realpath) no acervo dá `permitir` na leitura e `negar` na escrita. Um atalho no acervo que aponta para fora vira cartão, e comando que cita o acervo é negado. O app também não grava lá: `adotarNoLugar`, `POST /api/catalogar/adotar`, `POST /api/raiz` e as rotas que gravam no caso recusam com 400.
 
 ## Modo demo
 

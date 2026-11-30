@@ -20,13 +20,14 @@ const { lerCredenciais, salvarCredenciais, visaoPublica } = require('./integraco
 const { montarMarkdown, gravarMovimentacoes, ARQUIVO: ARQUIVO_MOVIMENTACOES } = require('./integracoes/movimentacoes');
 const { modInstalado, pastaClaude } = require('./integracoes/mod');
 const { abrirTerminal: abrirTerminalReal } = require('./terminal');
-const { MODOS, MODO_PADRAO_DE_FABRICA, listarModos, resolverModo, modoValido } = require('./permissoes/modos');
+const { MODOS, MODO_DO_DEMO, listarModos, resolverModo, modoValido } = require('./permissoes/modos');
 const { AREAS, areaPorId } = require('./escritorio/areas');
 const { validarCnj } = require('./escritorio/cnj');
 const { detectarNuvem } = require('./escritorio/nuvem');
 const { avisoCaminhoLongo } = require('./escritorio/slug');
 const { prepararRaiz, criarCliente, criarCaso, SUBPASTAS_CASO } = require('./escritorio/criar');
 const { adotarNoLugar } = require('./escritorio/adotar');
+const { acervoEfetivo, validarAcervo, recusarNoAcervo } = require('./escritorio/acervo');
 const { escreverEntreMarcas, claudeCaso } = require('./escritorio/claudemd');
 const { varrer, tambemEm, textoTambemEm, arvore } = require('./escritorio/varredura');
 const { sugerirInclusao } = require('./escritorio/mencoes');
@@ -146,7 +147,12 @@ function createApp({
   }
   const getIndice = () => indice || reindexar();
 
-  const runs = new RunManager({ store, log, env, getBaseUrl: () => `http://127.0.0.1:${port}`, getIndice, sinalTimeoutMs, plataforma });
+  // Acervo somente leitura: env (WRAPADV_ACERVO) → config.json → desligado. Validado a cada uso.
+  const escritorios = () => [store.getConfig().raiz, escritorioDoMod()];
+  const acervoView = () => acervoEfetivo({ config: store.getConfig(), env, escritorios: escritorios(), dataDir });
+  const acervoAtual = () => acervoView().caminho;
+
+  const runs = new RunManager({ store, log, env, getBaseUrl: () => `http://127.0.0.1:${port}`, getIndice, getAcervo: acervoAtual, sinalTimeoutMs, plataforma });
   const indexTemplate = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   reindexar();
 
@@ -210,7 +216,7 @@ function createApp({
     const cfg = store.getConfig();
     const cliente = clienteDe(caso.clienteId);
     const area = areaPorId(caso.area);
-    const modo = caso.demo ? MODO_PADRAO_DE_FABRICA : resolverModo({ caso: { claude: { modo: caso.claudeModo } }, config: cfg });
+    const modo = caso.demo ? MODO_DO_DEMO : resolverModo({ caso: { claude: { modo: caso.claudeModo } }, config: cfg });
     return {
       ...caso,
       cliente: cliente ? { id: cliente.id, nome: cliente.nomeExibicao, tipo: cliente.tipo } : null,
@@ -266,7 +272,7 @@ function createApp({
       app: { nome: 'WrapAdv', versao: VERSAO_APP, plataforma },
       cli: { ...cli, caminho: bin ? bin.file : null },
       raiz: { definida: Boolean(cfg.raiz), caminho: cfg.raiz, sugerida: path.join(os.homedir(), 'WrapAdv'), existe: Boolean(cfg.raiz && ehDir(cfg.raiz)), nuvem: detectarNuvem(cfg.raiz || '') },
-      modoPadrao, modos: listarModos(), demo: demoView(),
+      modoPadrao, modos: listarModos(), demo: demoView(), acervo: acervoView(),
       avisoTreinamento: { ...AVISO_TREINAMENTO, visto: cfg.avisoTreinamentoVisto },
       mod: { detectado: modInstalado(env), escritorio: escritorioDoMod(), integrado: modInstalado(env) },
     };
@@ -317,7 +323,22 @@ function createApp({
     return resolvido;
   }
 
-  const STATUS_DO_ERRO_DEMO = { permissao: 403, 'nao-encontrada': 404 };
+  /** Valida o acervo vindo da UI: '' ou null limpa; recusado se WRAPADV_ACERVO estiver forçando. */
+  function acervoDoCorpo(valor) {
+    if (acervoView().forcadoPorAmbiente) throw new HttpError(409, 'O acervo está definido por WRAPADV_ACERVO. Feche o app, tire a variável e abra de novo para editar aqui.');
+    if (valor === null || (typeof valor === 'string' && !valor.trim())) return null;
+    if (typeof valor !== 'string') throw new HttpError(400, 'Informe o caminho da pasta do acervo.');
+    try {
+      return validarAcervo(valor, { escritorios: escritorios(), dataDir });
+    } catch (err) { throw erroDeDominio(err); }
+  }
+
+  /** O app nunca grava no acervo: rotas que escrevem em pastas do usuário passam por aqui. */
+  function naoGravarNoAcervo(caminho) {
+    try { recusarNoAcervo(caminho, acervoAtual()); } catch (err) { throw erroDeDominio(err); }
+  }
+
+  const STATUS_DO_ERRO_DEMO ={ permissao: 403, 'nao-encontrada': 404 };
 
   /** Erros das integrações viram resposta com a mensagem em português (nunca com a chave). */
   const erroDeIntegracao = (err) => (err instanceof datajud.ErroDatajud || err instanceof jusbrasil.ErroJusbrasil
@@ -365,6 +386,7 @@ function createApp({
     ['POST', /^\/api\/casos\/([\w-]+)\/movimentacoes$/, async (req, res, [id]) => {
       exigirModoAdvogado();
       const caso = requireCaso(id);
+      naoGravarNoAcervo(caso.caminho);
       const body = await readBody(req);
       sendJson(res, 200, await buscarMovimentacoes(caso, body));
     }],
@@ -372,7 +394,7 @@ function createApp({
 
     ['GET', /^\/api\/config$/, (req, res) => {
       const cfg = store.getConfig();
-      sendJson(res, 200, { raiz: cfg.raiz, modoPadrao: cfg.modoPadrao, modoPadraoEfetivo: resolverModo({ config: cfg }), claudeBin: cfg.claudeBin, modos: listarModos(), avisoTreinamentoVisto: cfg.avisoTreinamentoVisto });
+      sendJson(res, 200, { raiz: cfg.raiz, modoPadrao: cfg.modoPadrao, modoPadraoEfetivo: resolverModo({ config: cfg }), claudeBin: cfg.claudeBin, modos: listarModos(), avisoTreinamentoVisto: cfg.avisoTreinamentoVisto, acervo: acervoView() });
     }],
     ['PUT', /^\/api\/config$/, async (req, res) => {
       const body = await readBody(req);
@@ -383,11 +405,13 @@ function createApp({
       }
       if (body.claudeBin !== undefined) patch.claudeBin = validarClaudeBin(typeof body.claudeBin === 'string' ? body.claudeBin : '', env);
       if (typeof body.avisoTreinamentoVisto === 'boolean') patch.avisoTreinamentoVisto = body.avisoTreinamentoVisto;
+      if (body.acervoRaiz !== undefined) patch.acervoRaiz = acervoDoCorpo(body.acervoRaiz);
       const cfg = store.updateConfig(patch);
+      if (patch.acervoRaiz !== undefined) store.log(patch.acervoRaiz ? 'acervo_definido' : 'acervo_removido');
       cliCache = null;
       runs.cliCache = null;
       runs.emitGlobal({ type: 'state' });
-      sendJson(res, 200, { modoPadrao: cfg.modoPadrao, modoPadraoEfetivo: resolverModo({ config: cfg }), claudeBin: cfg.claudeBin });
+      sendJson(res, 200, { modoPadrao: cfg.modoPadrao, modoPadraoEfetivo: resolverModo({ config: cfg }), claudeBin: cfg.claudeBin, acervo: acervoView() });
     }],
 
     // Modo demo: o cliente manda só a preferência e o caminho que o usuário escolheu.
@@ -417,6 +441,9 @@ function createApp({
       exigirModoAdvogado();
       const body = await readBody(req);
       const caminho = caminhoEscolhido(body);
+      const acervo = acervoAtual();
+      const real = (() => { try { return fs.realpathSync(caminho); } catch { return caminho; } })();
+      if (acervo && (dentroDe(real, acervo) || dentroDe(acervo, real))) throw new HttpError(400, 'A pasta do escritório não pode ser o acervo nem ficar dentro ou acima dele: o acervo é somente leitura.');
       const acao = body.acao;
       if (!['escolher', 'criar', 'adotar'].includes(acao)) throw new HttpError(400, 'Ação inválida (escolher, criar ou adotar).');
       if (acao === 'criar') {
@@ -477,6 +504,7 @@ function createApp({
     ['PUT', /^\/api\/casos\/([\w-]+)\/modo$/, async (req, res, [id]) => {
       exigirModoAdvogado();
       const caso = requireCaso(id);
+      naoGravarNoAcervo(caso.caminho);
       const body = await readBody(req);
       if (body.modo !== null && !modoValido(body.modo)) throw new HttpError(400, 'Modo de permissão inválido');
       const arq = path.join(caso.caminho, 'caso.json');
@@ -490,6 +518,7 @@ function createApp({
       // Ação explícita: gera o CLAUDE.md (entre marcas) de um caso adotado. O adotar não faz isso.
       exigirModoAdvogado();
       const caso = requireCaso(id);
+      naoGravarNoAcervo(caso.caminho);
       const dados = readJson(path.join(caso.caminho, 'caso.json'), null);
       if (!dados) throw new HttpError(409, 'caso.json não encontrado');
       const cli = clienteDe(caso.clienteId);
@@ -533,7 +562,7 @@ function createApp({
         const r = adotarNoLugar({
           casoDir, clienteDir, area: body.area, clienteId: body.clienteId, cliente: body.cliente, titulo: body.titulo,
           assunto: body.assunto, numeroCnj: body.numeroCnj, fase: body.fase, parteContraria: body.parteContraria, privacidade: body.privacidade,
-        });
+        }, { acervo: acervoAtual() });
         const raiz = raizAtual();
         if (!raiz || !dentroDe(casoDir, raiz)) store.updateConfig({ adotados: [...new Set([...store.getConfig().adotados, casoDir])] });
         store.log('caso_adotado', { casoId: r.caso.id });

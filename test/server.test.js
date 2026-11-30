@@ -59,7 +59,7 @@ test('status: CLI, login, modo padrão e aviso de treinamento (não bloqueia)', 
   assert.equal(s.cli.versaoOk, true);
   assert.equal(s.cli.loggedIn, true);
   assert.match(s.cli.projectsDirectory, /projects$/);
-  assert.equal(s.modoPadrao, 'perguntar');
+  assert.equal(s.modoPadrao, 'automatico');
   assert.deepEqual(s.modos.map((m) => m.chave), ['perguntar', 'aceitarEdicoes', 'planejar', 'automatico']);
   assert.equal(s.avisoTreinamento.bloqueia, false);
   assert.match(s.avisoTreinamento.texto, /treinamento/);
@@ -84,7 +84,7 @@ test('config: modoPadrao validado contra MODOS; claudeBin restrito a claude/clau
   const ok = await request(app, 'PUT', '/api/config', { body: { modoPadrao: 'aceitarEdicoes' } });
   assert.equal(ok.json.modoPadraoEfetivo, 'aceitarEdicoes');
   assert.equal((await request(app, 'GET', '/api/config')).json.modoPadrao, 'aceitarEdicoes');
-  assert.equal((await request(app, 'PUT', '/api/config', { body: { modoPadrao: null } })).json.modoPadraoEfetivo, 'perguntar');
+  assert.equal((await request(app, 'PUT', '/api/config', { body: { modoPadrao: null } })).json.modoPadraoEfetivo, 'automatico');
   // persistido em config.json
   assert.equal(JSON.parse(fs.readFileSync(path.join(app.store.dataDir, 'config.json'), 'utf8')).modoPadrao, null);
 
@@ -139,7 +139,7 @@ test('API do escritório: CNJ errado é recusado, árvore, cliente com "Também 
   assert.equal(cli.casos.length, 2);
   const caso = (await request(app, 'GET', `/api/casos/${casoA.id}`)).json;
   assert.equal(caso.tambemEm, 'Também em: Cível (1)');
-  assert.equal(caso.modo.efetivo, 'perguntar');
+  assert.equal(caso.modo.efetivo, 'automatico');
   const area = (await request(app, 'GET', '/api/areas/trabalhista')).json;
   assert.equal(area.casos, 2);
   const arv = (await request(app, 'GET', '/api/arvore')).json;
@@ -149,7 +149,7 @@ test('API do escritório: CNJ errado é recusado, árvore, cliente com "Também 
   assert.equal(m.json.modo.efetivo, 'planejar');
   assert.equal(JSON.parse(fs.readFileSync(path.join(casoA.caminho, 'caso.json'), 'utf8')).claude.modo, 'planejar');
   assert.equal((await request(app, 'PUT', `/api/casos/${casoA.id}/modo`, { body: { modo: 'bypassPermissions' } })).status, 400);
-  assert.equal((await request(app, 'PUT', `/api/casos/${casoA.id}/modo`, { body: { modo: null } })).json.modo.efetivo, 'perguntar');
+  assert.equal((await request(app, 'PUT', `/api/casos/${casoA.id}/modo`, { body: { modo: null } })).json.modo.efetivo, 'automatico');
   assert.equal((await request(app, 'GET', '/api/casos/nao-existe')).status, 404);
 });
 

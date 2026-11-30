@@ -14,7 +14,7 @@ const { resolveClaudeBin } = require('./which');
 const { spawnClaude, killTree } = require('./proc');
 const { TITULO_PADRAO, writeJsonAtomic } = require('./store');
 const { verificarCli } = require('./cli-status');
-const { MODOS, MODO_PADRAO_DE_FABRICA, resolverModo } = require('./permissoes/modos');
+const { MODOS, MODO_DO_DEMO, resolverModo } = require('./permissoes/modos');
 const { gerarSettingsValidado } = require('./permissoes/settings');
 const { classificar } = require('./permissoes/politica');
 const { montarCartao } = require('./permissoes/cartoes');
@@ -93,10 +93,12 @@ class RunManager {
    * @param {(msg: string) => void} [o.log]
    * @param {number} [o.sinalTimeoutMs] prazo do sinal de carga (padrão 10 s; env WRAPADV_SINAL_TIMEOUT_MS)
    */
-  constructor({ store, getBaseUrl, getIndice, log = () => {}, env = process.env, sinalTimeoutMs, plataforma = process.platform }) {
+  constructor({ store, getBaseUrl, getIndice, getAcervo = () => null, log = () => {}, env = process.env, sinalTimeoutMs, plataforma = process.platform }) {
     this.store = store;
     this.getBaseUrl = getBaseUrl;
     this.getIndice = getIndice;
+    // Pasta do acervo (somente leitura) já validada, ou null.
+    this.getAcervo = getAcervo;
     this.log = log;
     this.env = env;
     this.plataforma = plataforma;
@@ -180,7 +182,7 @@ class RunManager {
 
   _modoDoCaso(caso) {
     // No demo o modo é fixo: a preferência do modo advogado não vale aqui.
-    if (caso.demo) return MODO_PADRAO_DE_FABRICA;
+    if (caso.demo) return MODO_DO_DEMO;
     const casoJson = { claude: { modo: caso.claudeModo || null } };
     return resolverModo({ caso: casoJson, config: this.store.getConfig() });
   }
@@ -222,6 +224,8 @@ class RunManager {
       plataforma: this.plataforma, demo: Boolean(caso.demo),
       raiz, casoDir: caso.caminho, fichaDir: caso.fichaDir || null, estiloDir: path.join(raiz, 'ESTILO'),
       dataDir: this.store.dataDir, home: os.homedir(), casos: indice.casos, mod: !caso.demo && modInstalado(this.env || process.env),
+      // Também no demo: a política nega escrita no acervo mesmo sem ele ter sido passado ao Claude.
+      acervoDir: this.getAcervo(),
       incluidos: lerIncluidos(this.incluidosFile(tarefa)).map((c) => c.caminho),
       realpath: (p) => fs.realpathSync(p),
     };
@@ -247,6 +251,8 @@ class RunManager {
     const demo = Boolean(caso.demo);
     // No demo as pastas não têm ESTILO/ nem ficha: nada além do caminho do caso é consultado.
     const estiloDir = demo ? null : path.join(raiz, 'ESTILO');
+    // Acervo somente leitura: nunca vai ao Claude no demo.
+    const acervoDir = demo ? null : this.getAcervo();
     const incluidosPath = this.incluidosFile(tarefa);
     if (!fs.existsSync(incluidosPath)) writeJsonAtomic(incluidosPath, { casos: [] });
     const settings = gerarSettingsValidado({
@@ -255,6 +261,7 @@ class RunManager {
       indicePath: this.store.indiceFile, incluidosPath, dataDir: this.store.dataDir,
       url: this.getBaseUrl(), token: run ? run.token : '', runId: run ? run.id : '', plataforma: this.plataforma,
       comSinal: !terminal, realpath: (p) => fs.realpathSync(p), demo, mod: !demo && modInstalado(this.env || process.env),
+      acervoDir,
     });
     const settingsPath = path.join(dir, terminal ? 'settings-terminal.json' : 'settings.json');
     writeJsonAtomic(settingsPath, settings);
@@ -270,9 +277,9 @@ class RunManager {
         },
       });
     }
-    const addDirs = [caso.fichaDir, estiloDir].filter((d) => d && fs.existsSync(d));
+    const addDirs = [caso.fichaDir, estiloDir, acervoDir].filter((d) => d && fs.existsSync(d));
     // Contexto em camadas: o CLI não carrega os CLAUDE.md das pastas-mãe com --setting-sources user.
-    const contexto = demo ? CONTEXTO_DEMO : montarContexto({ raiz, casoDir: caso.caminho });
+    const contexto = demo ? CONTEXTO_DEMO : montarContexto({ raiz, casoDir: caso.caminho, acervoDir });
     let contextoPath = null;
     if (contexto) {
       contextoPath = path.join(dir, 'contexto.md');
