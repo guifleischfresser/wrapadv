@@ -122,6 +122,36 @@ test('Bash e PowerShell que citam o acervo → negar; sem citar seguem para o ca
   assert.equal(ferr(w, 'PowerShell', { command: 'Get-ChildItem pecas' }).acao, 'perguntar');
 });
 
+test('macOS: comando cita /tmp/... e o acervo real é /private/tmp/... em NFD → negar', () => {
+  const nfd = (s) => s.normalize('NFD');
+  const real = (p) => nfd(p.startsWith('/tmp/') ? `/private${p}` : p);
+  const c = ctxPosix({ acervoDir: nfd('/private/tmp/Acervo Ação'), realpath: real });
+  for (const cmd of ['rm -rf "/tmp/Acervo Ação"'.normalize('NFC'), "rm -rf '/tmp/Acervo Ação/2005'".normalize('NFC')]) {
+    const r = ferr(c, 'Bash', { command: cmd });
+    assert.equal(r.acao, 'negar', cmd);
+    assert.equal(decisaoParaHook(r).permissionDecision, 'deny', cmd);
+  }
+  assert.equal(ferr(c, 'Bash', { command: 'rm -rf /tmp/Acervo' }).acao, 'perguntar'); // irmã, não o acervo
+  // Sem acento: /tmp/Acervo vs /private/tmp/Acervo.
+  const c2 = ctxPosix({ acervoDir: '/private/tmp/Acervo', realpath: real });
+  assert.equal(ferr(c2, 'Bash', { command: 'rm -rf /tmp/Acervo' }).acao, 'negar');
+  assert.equal(ferr(c2, 'Bash', { command: 'rm -rf /tmp/Acervo2' }).acao, 'perguntar');
+  assert.equal(ferr(c, 'Bash', { command: 'ls pecas' }).acao, 'perguntar');
+});
+
+test('modo automático (padrão de fábrica): acervo continua somente leitura em settings e política', () => {
+  const s = gerarSettingsValidado({ ...BASE, modo: 'automatico', acervoDir: '/srv/Acervo Antigo' });
+  assert.equal(s.permissions.defaultMode === 'bypassPermissions', false);
+  for (const f of ESCRITAS) assert.ok(s.permissions.deny.includes(`${f}(///srv/Acervo Antigo/**)`), f);
+  assert.ok(s.hooks.PreToolUse.some((g) => g.matcher === MATCHER_COMANDOS));
+  const c = ctxPosix({ modo: 'automatico' });
+  for (const tool of ['Write', 'Edit']) {
+    const r = ferr(c, tool, { file_path: '/srv/Acervo Antigo/2008/x.md' });
+    assert.equal(decisaoParaHook(r).permissionDecision, 'deny', tool);
+  }
+  assert.equal(decisaoParaHook(ferr(c, 'Bash', { command: 'rm -rf "/srv/Acervo Antigo"' })).permissionDecision, 'deny');
+});
+
 test('sem acervo configurado o comportamento não muda', () => {
   const c = ctxWin({ acervoDir: null });
   assert.equal(ferr(c, 'Read', { file_path: 'D:\\Outro\\x.txt' }).tipo, 'fora-escritorio');
@@ -219,7 +249,9 @@ test('hook guarda-caso: allow na leitura, deny na escrita e no Bash que cita o a
   assert.match(rodar('Write', { file_path: path.join(acervo, 'caso.json') }).permissionDecisionReason, /somente leitura/);
   // Atalho de verdade do caso para o acervo: escrita negada no destino real.
   assert.equal(rodar('Write', { file_path: path.join(caso, 'pecas', 'atalho', 'novo.md') }).permissionDecision, 'deny');
-  assert.equal(rodar('Bash', { command: `rm -rf "${acervo}"` }).permissionDecision, 'deny');
+  const bash = rodar('Bash', { command: `rm -rf "${acervo}"` });
+  assert.ok(bash, `hook não decidiu para rm -rf "${acervo}" (WRAPADV_ACERVO=${env.WRAPADV_ACERVO})`);
+  assert.equal(bash.permissionDecision, 'deny');
   assert.equal(rodar('PowerShell', { command: `Remove-Item "${acervo}"` }).permissionDecision, 'deny');
   assert.equal(rodar('Bash', { command: 'ls pecas' }), null);
   assert.equal(fs.readFileSync(arq, 'utf8'), 'antigo');
@@ -235,7 +267,7 @@ test('validarAcervo: absoluto, existente, não raiz do disco, sem sobrepor escri
   const real = fs.realpathSync(acervo);
   assert.equal(validarAcervo(`  "${acervo}"  `, { escritorios: [esc], dataDir: path.join(base, 'dados') }), real);
   assert.throws(() => validarAcervo('relativo/acervo'), /caminho absoluto/);
-  assert.throws(() => validarAcervo('/', { plataforma: 'posix' }), /raiz do disco/);
+  assert.throws(() => validarAcervo('/', { plataforma: 'posix', realpath: (p) => p, ehDir: () => true }), /raiz do disco/);
   assert.throws(() => validarAcervo(path.join(base, 'nao-existe')), /não existe/);
   assert.throws(() => validarAcervo(''), /Informe/);
   for (const e of [acervo, path.join(acervo, 'sub'), base]) assert.throws(() => validarAcervo(acervo, { escritorios: [e] }), /escritório/, e);

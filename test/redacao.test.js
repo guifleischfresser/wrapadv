@@ -5,7 +5,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmpDir } = require('./helpers');
-const { setup, readLog } = require('./app-helpers');
+const { setup: setupBase, readLog } = require('./app-helpers');
+
+// A barreira em pecas/ é testada pelo cartão do modo "Perguntar antes de alterar" (a fábrica é "automatico").
+const setup = (t, o = {}) => setupBase(t, { modoPadrao: 'perguntar', ...o });
 const { POLITICA_REDACAO, acharMarcadores } = require('../src/escritorio/redacao');
 const { criarCliente, criarCaso } = require('../src/escritorio/criar');
 const { montarContexto } = require('../src/escritorio/contexto');

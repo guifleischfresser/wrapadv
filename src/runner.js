@@ -14,7 +14,7 @@ const { resolveClaudeBin } = require('./which');
 const { spawnClaude, killTree } = require('./proc');
 const { TITULO_PADRAO, writeJsonAtomic } = require('./store');
 const { verificarCli } = require('./cli-status');
-const { MODOS, MODO_PADRAO_DE_FABRICA, resolverModo } = require('./permissoes/modos');
+const { MODOS, MODO_DO_DEMO, resolverModo } = require('./permissoes/modos');
 const { gerarSettingsValidado } = require('./permissoes/settings');
 const { classificar } = require('./permissoes/politica');
 const { montarCartao } = require('./permissoes/cartoes');
@@ -182,7 +182,7 @@ class RunManager {
 
   _modoDoCaso(caso) {
     // No demo o modo é fixo: a preferência do modo advogado não vale aqui.
-    if (caso.demo) return MODO_PADRAO_DE_FABRICA;
+    if (caso.demo) return MODO_DO_DEMO;
     const casoJson = { claude: { modo: caso.claudeModo || null } };
     return resolverModo({ caso: casoJson, config: this.store.getConfig() });
   }

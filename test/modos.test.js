@@ -11,7 +11,8 @@ test('tabela de modos segue o plano §5.5', () => {
   assert.deepEqual(Object.keys(MODOS), ['perguntar', 'aceitarEdicoes', 'planejar', 'automatico']);
   assert.equal(MODOS.perguntar.cli, 'manual');
   assert.equal(MODOS.perguntar.initEsperado, 'default');
-  assert.equal(MODO_PADRAO_DE_FABRICA, 'perguntar');
+  assert.equal(MODO_PADRAO_DE_FABRICA, 'automatico');
+  assert.equal(MODOS[MODO_PADRAO_DE_FABRICA].cli, 'auto');
   assert.equal(MODOS.automatico.aviso, true);
 });
 
@@ -31,11 +32,14 @@ test('modo fora da tabela lança erro (sem bypass)', () => {
 });
 
 test('resolução: caso → config → fábrica; valores adulterados são ignorados', () => {
-  assert.equal(resolverModo({}), 'perguntar');
+  assert.equal(resolverModo({}), 'automatico');
+  assert.equal(resolverModo({ config: { modoPadrao: 'perguntar' } }), 'perguntar');
+  const padrao = montarArgs({ ...BASE, modo: resolverModo({ caso: { claude: { modo: null } }, config: {} }) });
+  assert.equal(padrao[padrao.indexOf('--permission-mode') + 1], 'auto');
   assert.equal(resolverModo({ config: { modoPadrao: 'automatico' } }), 'automatico');
   assert.equal(resolverModo({ config: { modoPadrao: 'automatico' }, caso: { claude: { modo: 'planejar' } } }), 'planejar');
   assert.equal(resolverModo({ config: { modoPadrao: 'automatico' }, caso: { claude: { modo: null } } }), 'automatico');
-  assert.equal(resolverModo({ config: { modoPadrao: 'bypassPermissions' }, caso: { claude: { modo: '--dangerously-skip-permissions' } } }), 'perguntar');
+  assert.equal(resolverModo({ config: { modoPadrao: 'bypassPermissions' }, caso: { claude: { modo: '--dangerously-skip-permissions' } } }), 'automatico');
 });
 
 test('adulterar config.json e caso.json nunca produz bypass nos argumentos', () => {

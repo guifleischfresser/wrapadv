@@ -360,10 +360,37 @@ function mencionaAcervo(ctx, cmd) {
   }
   const base = String(cmd);
   const alvos = [base, base.normalize('NFC'), base.normalize('NFD')].map((a) => (win ? a.toLowerCase() : a));
-  return [...formas].some((f) => {
+  const citaTexto = [...formas].some((f) => {
     if (f.length <= 1) return false;
     const g = win ? f.toLowerCase() : f;
     return alvos.some((a) => a.includes(g));
+  });
+  return citaTexto || caminhoDoComandoNoAcervo(ctx, base);
+}
+
+/**
+ * Caminhos citados no comando (entre aspas ou tokens absolutos), resolvidos como o resto da
+ * política (realpath incluso). Pega `/tmp/Acervo` quando o acervo real é `/private/tmp/Acervo`.
+ */
+function caminhosDoComando(cmd) {
+  const achados = [];
+  const re = /"([^"]+)"|'([^']+)'|(?:^|[\s=;|&(<>])((?:\/|[a-zA-Z]:[\\/]|\\\\)[^\s"';|&()<>]*)/g;
+  let m;
+  while ((m = re.exec(cmd)) !== null) achados.push(m[1] || m[2] || m[3]);
+  return achados.filter(Boolean);
+}
+
+function caminhoDoComandoNoAcervo(ctx, cmd) {
+  const nfc = (s) => String(s).normalize('NFC');
+  const bases = [normalizar({ ...ctx, realpath: undefined }, ctx.acervoDir, '/'), normalizar(ctx, ctx.acervoDir, '/')].map(nfc);
+  return caminhosDoComando(cmd).some((c) => {
+    let abs;
+    try {
+      abs = nfc(normalizar(ctx, c, ctx.casoDir));
+    } catch {
+      return false;
+    }
+    return bases.some((b) => dentro(ctx, abs, b));
   });
 }
 

@@ -20,7 +20,7 @@ const { lerCredenciais, salvarCredenciais, visaoPublica } = require('./integraco
 const { montarMarkdown, gravarMovimentacoes, ARQUIVO: ARQUIVO_MOVIMENTACOES } = require('./integracoes/movimentacoes');
 const { modInstalado, pastaClaude } = require('./integracoes/mod');
 const { abrirTerminal: abrirTerminalReal } = require('./terminal');
-const { MODOS, MODO_PADRAO_DE_FABRICA, listarModos, resolverModo, modoValido } = require('./permissoes/modos');
+const { MODOS, MODO_DO_DEMO, listarModos, resolverModo, modoValido } = require('./permissoes/modos');
 const { AREAS, areaPorId } = require('./escritorio/areas');
 const { validarCnj } = require('./escritorio/cnj');
 const { detectarNuvem } = require('./escritorio/nuvem');
@@ -216,7 +216,7 @@ function createApp({
     const cfg = store.getConfig();
     const cliente = clienteDe(caso.clienteId);
     const area = areaPorId(caso.area);
-    const modo = caso.demo ? MODO_PADRAO_DE_FABRICA : resolverModo({ caso: { claude: { modo: caso.claudeModo } }, config: cfg });
+    const modo = caso.demo ? MODO_DO_DEMO : resolverModo({ caso: { claude: { modo: caso.claudeModo } }, config: cfg });
     return {
       ...caso,
       cliente: cliente ? { id: cliente.id, nome: cliente.nomeExibicao, tipo: cliente.tipo } : null,

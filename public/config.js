@@ -6,10 +6,10 @@
   var T = WA.telas = WA.telas || {};
 
   var DESCRICAO_MODO = {
-    perguntar: 'O Claude pede a sua permissão antes de gravar ou editar qualquer peça. É o padrão e o mais seguro.',
+    perguntar: 'O Claude pede a sua permissão antes de gravar ou editar qualquer peça. É o mais cauteloso.',
     aceitarEdicoes: 'Edições nas peças passam sem perguntar. O resto (outros casos, honorários, conectores) continua pedindo.',
     planejar: 'O Claude só propõe um plano e espera a sua aprovação. Nada é gravado.',
-    automatico: 'O Claude decide sozinho o que fazer, sem perguntar a cada passo.',
+    automatico: 'O Claude decide sozinho o que fazer, sem perguntar a cada passo. É o padrão. Originais, honorários, outros casos, conectores e o acervo continuam travados.',
   };
   var AVISO_AUTOMATICO = 'No modo Automático o Claude faz alterações sem perguntar a cada uma. Use só se você acompanha a conversa. Originais, honorários, outros casos e conectores continuam protegidos.';
   var AVISO_TREINAMENTO = 'Recomendamos desligar o uso dos seus dados para treinamento na sua conta Claude (claude.ai → Configurações → Privacidade).';
@@ -325,7 +325,7 @@
         b.appendChild(el('span', 'bolinha'));
         var d = el('div');
         var forte = el('strong', { text: m.rotulo });
-        if (m.chave === 'perguntar') forte.appendChild(el('span', { class: 'chip chip-azul', text: 'padrão de fábrica' }));
+        if (m.chave === 'automatico') forte.appendChild(el('span', { class: 'chip chip-azul', text: 'padrão de fábrica' }));
         if (forte.lastChild !== forte.firstChild) forte.lastChild.style.marginLeft = '10px';
         d.appendChild(forte);
         d.appendChild(el('span', { text: DESCRICAO_MODO[m.chave] || '' }));

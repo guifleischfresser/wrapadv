@@ -7,7 +7,7 @@ navegador (public/, 127.0.0.1)
 src/server.js ── índice/varredura (src/escritorio/) ── disco do advogado (fonte da verdade)
    │
    ├─ por mensagem: src/runner.js
-   │     1. resolve o modo (src/permissoes/modos.js: caso → config → "perguntar")
+   │     1. resolve o modo (src/permissoes/modos.js: caso → config → "automatico" = --permission-mode auto; demo sempre "perguntar")
    │     2. gera e VALIDA ~/.wrapadv/sessoes/<caso>/<conversa>/settings.json (src/permissoes/settings.js)
    │        deny dos originais (todos os modos) · ask em pecas/ só no "perguntar" · ask mcp__* · hooks
    │     3. inclui casos pedidos por @caso/botão em incluidos.json ANTES do turno

@@ -3,7 +3,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { setup, readLog, isAlive } = require('./app-helpers');
+const { setup: setupBase, readLog, isAlive } = require('./app-helpers');
+
+// Estes testes exercitam os cartões do modo "Perguntar antes de alterar"; a fábrica agora é
+// "automatico" (ver o teste "sessão padrão" abaixo), então o modo é fixado no config.
+const setup = (t, o = {}) => setupBase(t, { modoPadrao: 'perguntar', ...o });
 
 const argv = (log) => log.filter((l) => l.args);
 const valor = (args, flag) => args[args.indexOf(flag) + 1];
@@ -49,6 +53,19 @@ test('argumentos do §5.1: manual, setting-sources user, settings, add-dir, mcp,
   assert.equal(valor(a2, '--resume'), valor(a, '--session-id'));
   assert.ok(!a2.includes('--session-id'));
   assert.equal(s.app.store.getTarefa(s.conversa.id).titulo, 'olá');
+});
+
+test('sessão padrão (sem modo no caso nem no config): --permission-mode auto, sem bypass, deny dos originais', async (t) => {
+  const s = await setupBase(t);
+  assert.equal(s.app.store.getConfig().modoPadrao ?? null, null);
+  const r = await s.turno('olá');
+  assert.ok(!r.entries.some((e) => e.kind === 'error'), JSON.stringify(r.entries.filter((e) => e.kind === 'error')));
+  const a = argv(readLog(s.logFile))[0].args;
+  assert.equal(valor(a, '--permission-mode'), 'auto');
+  assert.ok(!a.join(' ').match(/bypass|dangerously/i));
+  assert.ok(r.entries.some((e) => e.kind === 'run_start' && e.mode === 'automatico'));
+  const st = JSON.parse(fs.readFileSync(valor(a, '--settings'), 'utf8'));
+  assert.ok(st.permissions.deny.some((x) => /^Write\(.*\/documentos\/\*\*\)$/.test(x)));
 });
 
 test('settings da sessão: modo perguntar tem ask em pecas; mudar modoPadrao/caso muda args e settings sem código', async (t) => {
